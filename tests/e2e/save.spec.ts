@@ -190,11 +190,11 @@ test('builds the name from placeholders in the chosen language', async ({ page }
     await field.fill('');
     await expect(example).toHaveText('1.jpg');
     await field.pressSequentially('{Dauer} a/b');
-    await expect(example).toHaveText('00-00-10 a_b.jpg');
+    await expect(example).toHaveText('00-10 a_b.jpg');
     await more(page);
     await choose(page, page.getByRole('combobox', { name: 'Dateiendung' }), 'Eigene Endung davor');
     await page.getByRole('textbox', { name: 'Eigene Endung' }).fill('klein');
-    await expect(example).toHaveText('00-00-10 a_b.klein.jpg');
+    await expect(example).toHaveText('00-10 a_b.klein.jpg');
     await page.getByRole('button', { name: 'Sprache' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.getByRole('textbox', { name: 'File name' })).toHaveValue('{Duration} a/b');

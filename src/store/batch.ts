@@ -46,8 +46,10 @@ const jobs = ref<Job[]>([]);
 const status = ref<Status>('idle');
 /** Why nothing can be written at all, as the start of the keys of the texts. The run is paused until that changes. */
 const problem = ref<string | null>(null);
-/** How often access to the folder was refused again since the run was paused for that */
-const refused = ref(0);
+/** Access to the folder was refused again after the run was paused for that */
+const refused = ref(false);
+/** Counts every stop, because the same problem can come back at once */
+const stops = ref(0);
 /** What the run was started with; `template` is null for settings of the user's own */
 const begun = shallowRef<{ template: string | null; settings: Settings } | null>(null);
 const target = shallowRef<Target>({ folder: null, beside: false });
@@ -61,15 +63,17 @@ let gate: { opened: Promise<void>; open(): void } | null = null;
 function halt(reason: string | null) {
     status.value = 'paused';
     problem.value = reason;
-    refused.value = 0;
+    refused.value = false;
+    stops.value++;
     if (gate) return;
     let open!: () => void;
     gate = { opened: new Promise((resolve) => (open = resolve)), open };
 }
 
 function deny() {
-    if (problem.value === DENIED) refused.value++;
-    else halt(DENIED);
+    const again = problem.value === DENIED;
+    halt(DENIED);
+    refused.value = again;
 }
 
 function go() {
@@ -250,7 +254,7 @@ async function changeFolder(): Promise<void> {
         if (problem.value) go();
     } catch {
         // The browser did not even show the dialog
-        if (gate || status.value === 'running') deny();
+        if (gate || status.value === 'running') halt(DENIED);
     }
 }
 
@@ -265,7 +269,8 @@ export function useBatch(): {
     jobs: Ref<Job[]>;
     status: Ref<Status>;
     problem: Ref<string | null>;
-    refused: Ref<number>;
+    refused: Ref<boolean>;
+    stops: Ref<number>;
     /** What the run was started with */
     begun: Ref<{ template: string | null; settings: Settings } | null>;
     target: Ref<Target>;
@@ -281,6 +286,7 @@ export function useBatch(): {
         status,
         problem,
         refused,
+        stops,
         begun,
         target,
         start,

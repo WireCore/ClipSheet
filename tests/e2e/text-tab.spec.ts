@@ -111,7 +111,7 @@ test('shows and hides every part of the header', async ({ page }) => {
     await expect(chips.getByRole('button')).toHaveCount(7);
     const values: Record<string, string> = {
         Name: 'mpeg4.avi',
-        Dauer: '00:00:10',
+        Dauer: '00:10',
         Auflösung: '320 × 180',
         Codec: 'MPEG-4',
         Größe: ' kB',
@@ -196,7 +196,7 @@ test('fills the free text in the header and on the frames, also when it is saved
         .click();
     await expect(field).toHaveValue('Urlaub {Dauer}');
     await label.fill('Film');
-    await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Film', 'Urlaub 00:00:10']));
+    await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Film', 'Urlaub 00:10']));
     await field.fill(' ');
     await expect.poll(() => texts(page)).not.toContain('Film');
     await field.fill('{Datum}');

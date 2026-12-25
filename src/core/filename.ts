@@ -1,4 +1,4 @@
-import { clock } from './format';
+import { durationText } from './format';
 import type { Settings } from './settings';
 
 export interface NameParts {
@@ -18,7 +18,7 @@ export function nameParts(fileName: string, duration: number, { cols, rows }: Se
         date: [now.getFullYear(), now.getMonth() + 1, now.getDate()]
             .map((part) => String(part).padStart(2, '0'))
             .join('-'),
-        duration: clock(duration),
+        duration: durationText(duration),
     };
 }
 

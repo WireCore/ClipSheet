@@ -228,11 +228,11 @@ test('is locked with a reason, and not offered for PNG', async ({ page }) => {
     await open(page, 'broken.mp4', 'vp9.webm');
     await expect(compareButton(page)).toBeDisabled();
     await expect(compareButton(page)).toHaveAccessibleDescription('Dieses Video kann ClipSheet nicht lesen.');
-    await expect(page.locator('#compare-locked')).toBeVisible();
+    await expect(page.locator('#save-locked')).toHaveText('Dieses Video kann ClipSheet nicht lesen.');
     await expect(panel(page).getByText(/^Etwa/)).toHaveCount(0);
     await page.getByRole('navigation').getByRole('button', { name: 'vp9.webm' }).click();
     await expect(compareButton(page)).toBeEnabled();
-    await expect(page.locator('#compare-locked')).toHaveCount(0);
+    await expect(page.locator('#save-locked')).toHaveCount(0);
 
     await ready(page);
     await page.evaluate(() => {

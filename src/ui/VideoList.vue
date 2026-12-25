@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Button, Checkbox, IconButton, Menu, SearchField } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref } from 'vue';
-import { bytes, clock } from '../core/format';
+import { bytes, durationText } from '../core/format';
 import { pickFiles, pickFolder } from '../files/intake';
 import { lang, t } from '../i18n';
 import { useBatch } from '../store/batch';
@@ -32,7 +32,7 @@ const additions = computed(() => [
 const details = ({ info, file, error }: Video) => {
     if (error) return t(`error.${error}.short`);
     const size = bytes(file.size, lang.value);
-    return info?.duration ? `${clock(info.duration)} · ${size}` : size;
+    return info?.duration ? `${durationText(info.duration)} · ${size}` : size;
 };
 
 function choose(video: Video) {

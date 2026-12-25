@@ -314,6 +314,8 @@ function reset(index: number) {
 
 /** Files are being chosen, or a folder is being searched for videos */
 const taking = ref(false);
+/** What was chosen last, also if it was in the list before */
+const taken = shallowRef<Picked[]>([]);
 /** The last choice contained no videos */
 const nothingFound = ref(false);
 
@@ -325,6 +327,7 @@ async function take(source: Promise<Picked[]>): Promise<Picked[]> {
         const picked = await source;
         nothingFound.value = !picked.length;
         add(picked);
+        taken.value = picked;
         return picked;
     } catch (error) {
         nothingFound.value = !(error instanceof DOMException && error.name === 'AbortError');
@@ -343,6 +346,7 @@ export function useVideos() {
         add,
         remove,
         take,
+        taken,
         taking,
         nothingFound,
         retry,

@@ -247,7 +247,7 @@ test.describe('Arabic', () => {
         const [first, second, fifth] = [await box('#frame-0'), await box('#frame-1'), await box('#frame-4')];
         expect(second.x).toBeGreaterThan(first.x);
         expect(fifth.y).toBeGreaterThan(first.y);
-        await expect(video(page, 'vp9.webm')).toContainText('00:00:10 · 7.0 كيلوبايت');
+        await expect(video(page, 'vp9.webm')).toContainText('00:10 · 7.0 كيلوبايت');
         await page.locator('#frame-2').click();
         // Back on the left, forward on the right, like the frames
         const step = (name: string) => page.getByRole('button', { name }).boundingBox();

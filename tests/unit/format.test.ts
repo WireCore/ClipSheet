@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytes, clock } from '../../src/core/format';
+import { bytes, clock, durationText } from '../../src/core/format';
 
 describe('clock', () => {
     it('writes HH:MM:SS, rounded down', () => {
@@ -30,4 +30,12 @@ describe('bytes', () => {
         expect(text(999_700_000, 'en')).toBe('1.0 GB');
         expect(text(9_960_000, 'en')).toBe('10 MB');
     });
+});
+
+it('a duration has hours only from one hour on', () => {
+    expect(durationText(2832)).toBe('47:12');
+    expect(durationText(10)).toBe('00:10');
+    expect(durationText(3599.9)).toBe('59:59');
+    expect(durationText(3600)).toBe('01:00:00');
+    expect(durationText(100 * 3600 + 61)).toBe('100:01:01');
 });

@@ -28,7 +28,7 @@ test('shows what the settings ask for', () => {
     const { name, meta, text } = sheetContent(video, DEFAULTS);
     expect(name).toBe('Tag1.mkv');
     expect(meta.map((m) => `${m.label}: ${m.value}`)).toEqual([
-        'Duration: 00:47:12',
+        'Duration: 47:12',
         'Resolution: 1920 × 1080',
         'Codec: H.264',
         'Size: 2.8 GB',
@@ -42,7 +42,7 @@ test('follows the language', async () => {
     await setLang('de');
     const { meta } = sheetContent(video, { ...DEFAULTS, meta: all });
     expect(meta.map((m) => `${m.label}: ${m.value}`)).toEqual([
-        'Dauer: 00:47:12',
+        'Dauer: 47:12',
         'Auflösung: 1920 × 1080',
         'Codec: H.264',
         'Größe: 2,8\u00a0GB',
@@ -74,7 +74,7 @@ test('fills the free text without the changes that file names need', async () =>
     const textValue = ' {name}: {duration} {grid} {other} ';
     expect(texts({ textLabel: 'My {name}', textValue }).text).toEqual({
         label: 'My {name}',
-        value: 'Tag1: 00:47:12 4x5 {other}',
+        value: 'Tag1: 47:12 4x5 {other}',
     });
     await setLang('de');
     // The text of the user stays as it is

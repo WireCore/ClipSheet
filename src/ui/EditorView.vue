@@ -4,8 +4,8 @@ const tab = ref('grid');
 </script>
 
 <script setup lang="ts">
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@wirecore/wirelayer-vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { Tabs, TabsContent, TabsList, TabsTrigger, useElementSize } from '@wirecore/wirelayer-vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { useSettings } from '../store/settings';
 import { useVideos } from '../store/videos';
@@ -49,14 +49,35 @@ watch([wide, noticesBelow], async () => {
     if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
 });
 
+const { ref: notices, height: noticesHeight } = useElementSize();
+const page = document.documentElement.style;
+/** What has the focus must not lie below the notices */
+function uncover(focused: Element) {
+    const { height, top } = document.getElementById('notices')!.getBoundingClientRect();
+    const place = focused.getBoundingClientRect();
+    if (height && place.top < innerHeight && place.bottom > top) focused.scrollIntoView({ block: 'nearest' });
+}
+watch(noticesHeight, () => {
+    page.scrollPaddingBottom = `${document.getElementById('notices')!.offsetHeight}px`;
+    // Only in the settings, which bring up warnings; after a choice in the list the page is on its way to the preview
+    if (document.activeElement?.closest('aside')) uncover(document.activeElement);
+});
+/** Firefox does not scroll for what is partly visible. A click must not move what is being clicked. */
+function onFocus({ target }: FocusEvent) {
+    if (target instanceof Element && target.matches(':focus-visible') && !target.closest('#notices')) uncover(target);
+}
+onUnmounted(() => page.removeProperty('scroll-padding-bottom'));
+
 const main = ref<HTMLElement>();
 /** In the narrow layout the preview is far above the list */
 async function showPreview() {
     if (wide.value) return;
     // On the way the browser would keep the list in place while the preview changes, and miss the target
-    const { style } = document.documentElement;
-    style.setProperty('overflow-anchor', 'none');
-    window.addEventListener('scrollend', () => style.removeProperty('overflow-anchor'), { once: true });
+    page.setProperty('overflow-anchor', 'none');
+    const release = () => page.removeProperty('overflow-anchor');
+    window.addEventListener('scrollend', release, { once: true });
+    // It does not come if the preview is in its place already
+    setTimeout(release, 1000);
     await nextTick();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     main.value?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
@@ -90,7 +111,7 @@ function dismissNotice() {
 </script>
 
 <template>
-    <div class="flex flex-1 flex-col wide:h-[calc(100dvh-3.5rem)] wide:flex-none wide:flex-row">
+    <div class="flex flex-1 flex-col wide:h-[calc(100dvh-3.5rem)] wide:flex-none wide:flex-row" @focusin="onFocus">
         <Teleport defer to="#list-below" :disabled="wide"><VideoList @choose="showPreview" /></Teleport>
         <main
             ref="main"
@@ -159,7 +180,8 @@ function dismissNotice() {
         <div id="list-below" class="contents" />
         <div
             id="notices"
-            class="sticky bottom-0 z-10 flex flex-col gap-2 has-[*]:p-3 has-[*]:drop-shadow-lg wide:hidden"
+            :ref="notices"
+            class="sticky bottom-0 z-10 flex max-h-[50dvh] flex-col gap-2 overflow-y-auto *:shrink-0 has-[*]:p-3 has-[*]:drop-shadow-lg wide:hidden"
         />
     </div>
 </template>

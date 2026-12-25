@@ -28,9 +28,10 @@ const { settings, change } = useSettings();
 const { state: saving } = useSave();
 const { state, quality, size, tooLarge, open: start, close, choose } = useCompare();
 
-const locked = computed(() => {
+/** What the area with the save button does not say already */
+const reason = computed(() => {
     if (saving.value?.kind === 'running') return t('save.running', { name: saving.value.video });
-    return props.locked || (tooLarge.value ? t('compare.tooLarge') : '');
+    return tooLarge.value && !props.locked ? t('compare.tooLarge') : '';
 });
 const fileSize = (n: number | null) => (n === null ? t('compare.measuring') : bytes(n, lang.value));
 const sizeText = computed(() => {
@@ -95,8 +96,8 @@ const progress = computed(() => {
                         variant="outline"
                         size="sm"
                         :leading-icon="Split"
-                        :disabled="!!locked"
-                        :aria-describedby="locked ? 'compare-locked' : undefined"
+                        :disabled="!!(reason || locked)"
+                        :aria-describedby="reason ? 'compare-locked' : locked ? 'save-locked' : undefined"
                     >
                         {{ t('save.compare') }}
                     </Button>
@@ -174,8 +175,8 @@ const progress = computed(() => {
                 </div>
             </DialogContent>
         </Dialog>
-        <p v-if="locked" id="compare-locked" class="text-[13px] leading-normal wrap-anywhere text-pretty text-muted">
-            {{ locked }}
+        <p v-if="reason" id="compare-locked" class="text-[13px] leading-normal wrap-anywhere text-pretty text-muted">
+            {{ reason }}
         </p>
     </div>
 </template>

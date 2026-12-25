@@ -1,5 +1,5 @@
 import { fill, INVISIBLE, nameParts } from '../core/filename';
-import { bytes, clock } from '../core/format';
+import { bytes, durationText } from '../core/format';
 import type { Settings } from '../core/settings';
 import type { VideoInfo } from '../engine/types';
 import { lang, t } from '../i18n';
@@ -12,7 +12,7 @@ export function sheetContent(
     locale = lang.value
 ): SheetContent {
     const fps = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(info.fps);
-    const duration = info.duration > 0 ? clock(info.duration) : '';
+    const duration = info.duration > 0 ? durationText(info.duration) : '';
     const values = {
         duration,
         resolution: `${info.width} × ${info.height}`,

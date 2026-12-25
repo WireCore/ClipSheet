@@ -16,8 +16,3 @@
 :dir(rtl) {
     letter-spacing: 0 !important;
 }
-
-/* What gets the focus must not lie below the notices at the lower edge of a narrow window */
-html:has(#notices > *) {
-    scroll-padding-bottom: 14rem;
-}

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Alert, Badge, Button, Progress } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
-import { bytes, clock } from '../core/format';
+import { bytes, durationText } from '../core/format';
 import { logText, resultText, stateText } from '../core/log';
+import { fileKey } from '../files/intake';
 import { download } from '../files/output';
 import { lang, t } from '../i18n';
 import { useBatch, type Job } from '../store/batch';
@@ -14,7 +15,7 @@ import { focusHeading } from './focus';
 import { Download, Film, Folder, Pause, Warning } from './icons';
 import PageLinks from './PageLinks.vue';
 
-const { jobs, status, problem, refused, begun, target, pause, resume, cancel, changeFolder, close } = useBatch();
+const { jobs, status, problem, refused, stops, begun, target, pause, resume, cancel, changeFolder, close } = useBatch();
 
 const active = computed(() => status.value === 'running' || status.value === 'paused');
 const settings = computed(() => begun.value!.settings);
@@ -59,13 +60,13 @@ const place = computed(() => {
     return target.value.folder?.name ?? t('batch.downloads');
 });
 
-const { list } = useVideos();
-/** How often videos were dropped, which the run does not contain */
+const { taken } = useVideos();
+/** How often videos were dropped that the run does not contain */
 const added = ref(0);
-watch(
-    () => list.value.length,
-    () => added.value++
-);
+watch(taken, (picked) => {
+    const known = new Set(jobs.value.map(({ video }) => fileKey(video)));
+    if (picked.some((one) => !known.has(fileKey(one)))) added.value++;
+});
 
 const VARIANTS = { waiting: 'soft', running: 'info', saved: 'success', skipped: 'warn', failed: 'danger' } as const;
 const state = (job: Job) =>
@@ -114,7 +115,7 @@ watch(active, async () => {
                 </h1>
                 <p class="text-[15px] leading-normal wrap-anywhere text-muted">{{ summary }}</p>
                 <div role="status" class="empty:-mt-1.5">
-                    <p v-if="added" :key="added" class="text-pretty">{{ t('batch.added') }}</p>
+                    <p v-if="added && active" :key="added" class="text-pretty">{{ t('batch.added') }}</p>
                 </div>
             </div>
             <div class="flex gap-2">
@@ -148,7 +149,7 @@ watch(active, async () => {
                 :classes="{ range: 'transition-none' }"
             />
             <!-- A new one after every refusal, so that it is announced again -->
-            <Alert v-if="problem" :key="refused" status="danger" :title="t(`${problem}.title`)">
+            <Alert v-if="problem" :key="stops" status="danger" :title="t(`${problem}.title`)">
                 <p class="text-pretty">
                     {{ t(refused ? 'batch.stopped.refused' : problem.replace('save.error', 'batch.stopped')) }}
                 </p>
@@ -217,7 +218,7 @@ watch(active, async () => {
                             </span>
                         </th>
                         <td class="font-mono text-[13px] text-muted">
-                            {{ job.video.info?.duration ? clock(job.video.info.duration) : '' }}
+                            {{ job.video.info?.duration ? durationText(job.video.info.duration) : '' }}
                         </td>
                         <td class="font-mono text-[13px] text-muted">
                             <bdi>{{ bytes(job.video.file.size, lang) }}</bdi>

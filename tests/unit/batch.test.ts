@@ -257,14 +257,22 @@ test('without access it starts paused and reads nothing', async () => {
     expect(batch.status.value).toBe('paused');
     expect(batch.problem.value).toBe('save.error.denied');
     expect(exportSheet).not.toHaveBeenCalled();
+    expect(batch.refused.value).toBe(false);
     // Every further refusal can be told apart from the one before
-    expect(batch.refused.value).toBe(0);
+    const before = batch.stops.value;
     for (const times of [1, 2]) {
         batch.resume();
         await tick();
         expect(batch.status.value).toBe('paused');
-        expect(batch.refused.value).toBe(times);
+        expect(batch.refused.value).toBe(true);
+        expect(batch.stops.value).toBe(before + times);
     }
+    // The dialog did not open, so "choose another folder" would be the wrong advice
+    picker.mockRejectedValueOnce(new DOMException('', 'SecurityError'));
+    await batch.changeFolder();
+    expect(batch.problem.value).toBe('save.error.denied');
+    expect(batch.refused.value).toBe(false);
+    expect(batch.stops.value).toBe(before + 3);
     batch.cancel();
     await tick();
     await done;

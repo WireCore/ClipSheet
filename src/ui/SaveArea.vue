@@ -16,6 +16,12 @@ const { list } = useVideos();
 
 const readable = computed(() => list.value.filter(({ error }) => !error).length);
 
+/** They all keep their place, so that nothing around them moves */
+const reasons = computed(() =>
+    ['save.lockedReading', 'save.lockedUnreadable', 'preview.tooLarge.title', 'preview.tooTight.title'].map((key) =>
+        t(key)
+    )
+);
 const locked = computed(() => (state.value?.kind === 'running' ? '' : props.locked));
 
 const result = computed(() => {
@@ -61,7 +67,7 @@ watch(
 </script>
 
 <template>
-    <div ref="root" class="flex shrink-0 flex-col gap-3 border-t border-line px-5 pt-4 pb-5">
+    <div ref="root" class="flex shrink-0 flex-col gap-3 border-t border-line px-5 pt-4 pb-2.5">
         <p role="status" class="sr-only">{{ announced }}</p>
         <div v-if="state?.kind === 'running'" class="flex items-end gap-3">
             <div class="min-w-0 flex-1">
@@ -101,9 +107,6 @@ watch(
         >
             {{ t('editor.save') }}
         </Button>
-        <p v-if="locked" id="save-locked" class="text-center text-[13px] leading-normal text-pretty text-muted">
-            {{ locked }}
-        </p>
         <Button
             v-if="list.length > 1"
             variant="outline"
@@ -113,5 +116,15 @@ watch(
         >
             {{ t('editor.saveAll', { count: readable }) }}
         </Button>
+        <p class="grid text-center text-[13px] leading-normal text-pretty text-muted *:[grid-area:1/1]">
+            <span
+                v-for="reason in reasons"
+                :id="reason === locked ? 'save-locked' : undefined"
+                :key="reason"
+                :class="{ invisible: reason !== locked }"
+            >
+                {{ reason }}
+            </span>
+        </p>
     </div>
 </template>

@@ -20,14 +20,14 @@ const props = defineProps<{ file: File; info: VideoInfo | null; noticesBelow: bo
 /** Position of the frame that is being swapped */
 const selected = defineModel<number | null>({ required: true });
 
-/** Why this cannot be saved; `tooTight` hides the preview as well */
+/** Why this cannot be saved; `tooTight` leaves only the empty place of the preview */
 const problem = defineModel<'tooLarge' | 'tooTight' | null>('problem', { required: true });
 
 const { settings } = useSettings();
 const { frames, times, reading } = useVideos();
 const { pictures } = usePictures();
 
-/** Stands in for an unknown video, so that the sheet will most likely take exactly the place that is kept for it */
+/** Stands in for the first video, so that the sheet will most likely take exactly the place that is kept for it */
 const LIKELY: VideoInfo = {
     duration: 60,
     width: 1920,
@@ -38,7 +38,8 @@ const LIKELY: VideoInfo = {
     size: 1e8,
     reader: 'mediabunny',
 };
-const info = computed(() => props.info ?? LIKELY);
+/** Videos that are opened together often have the same shape */
+const info = computed<VideoInfo>((last) => props.info ?? last ?? LIKELY);
 
 /** CSS pixels: the sheet should be visible as a whole, but not get too narrow to be read */
 const MAX_WIDTH = 820;
@@ -197,7 +198,12 @@ const place = ({ x, y, w, h }: Rect) => {
         </Teleport>
         <Skeleton v-if="!props.info && shown" class="mx-auto h-auto! max-w-full" :style="box" />
         <div
-            v-else-if="shown && !real.tooTight"
+            v-else-if="shown && real.tooTight"
+            class="mx-auto max-w-full shadow-[0_0_0_1px_var(--wc-line-2)]"
+            :style="box"
+        />
+        <div
+            v-else-if="shown"
             class="relative mx-auto max-w-full shadow-[0_0_0_1px_var(--wc-line-2)]"
             :style="box"
             role="toolbar"
@@ -225,6 +231,6 @@ const place = ({ x, y, w, h }: Rect) => {
                 "
             />
         </div>
-        <slot v-if="problem !== 'tooTight'" />
+        <div :class="{ invisible: problem === 'tooTight' }"><slot /></div>
     </div>
 </template>

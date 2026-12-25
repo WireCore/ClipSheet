@@ -29,7 +29,7 @@ async function open(page: Page, ...names: string[]) {
 const drop = (page: Page, name: string) =>
     page.evaluate((fileName) => {
         const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(new File(['x'], fileName));
+        dataTransfer.items.add(new File(['x'], fileName, { lastModified: 0 }));
         document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
     }, name);
 /** The dialog cannot be automated; folders in the private storage of the page have the same interface */
@@ -57,24 +57,34 @@ test.describe('in a narrow window', () => {
     for (const file of ['vp9.webm', 'mpeg4.avi'])
         test(`the controls stay where they are while ${file} is opened`, async ({ page }) => {
             await page.evaluate(() => {
-                const seen = new Set<number>();
+                const seen: Record<string, number[]> = {};
                 const look = () => {
-                    const tabs = document.querySelector('[role=tablist]');
-                    if (tabs) seen.add(Math.round(tabs.getBoundingClientRect().top));
+                    const all = [...document.querySelectorAll('button')].find((one) =>
+                        one.innerText.startsWith('Alle ')
+                    );
+                    const parts = {
+                        tabs: document.querySelector('[role=tablist]'),
+                        all,
+                        list: document.querySelector('nav'),
+                    };
+                    for (const [name, part] of Object.entries(parts))
+                        if (part) (seen[name] ??= []).push(part.getBoundingClientRect().top);
                 };
                 // After the frame has been painted
                 const next = () => requestAnimationFrame(() => setTimeout(() => (look(), next())));
                 next();
                 Object.assign(window, { seen });
             });
-            await open(page, file);
+            await open(page, file, 'wmv2.wmv');
             await ready(page);
             if (file === 'mpeg4.avi') {
                 await expect(page.getByText('Das Lesen dauert bei diesem Format länger')).toBeInViewport({ ratio: 1 });
                 await button(page, 'Hinweis schließen').click();
             }
-            const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<number> }).seen]);
-            expect(Math.max(...seen) - Math.min(...seen)).toBeLessThanOrEqual(1);
+            const seen = await page.evaluate(() => (window as unknown as { seen: Record<string, number[]> }).seen);
+            expect(Object.keys(seen)).toEqual(['tabs', 'all', 'list']);
+            for (const [name, tops] of Object.entries(seen))
+                expect(Math.max(...tops) - Math.min(...tops), name).toBeLessThanOrEqual(1);
         });
 
     test('the list stays where it is while the preview above it grows', async ({ page }) => {
@@ -84,6 +94,9 @@ test.describe('in a narrow window', () => {
         // Also after a choice, on whose way to the preview the browser must not hold on to the list
         await entry.click();
         await expect(heading(page, 'Vorschau')).toBeInViewport();
+        await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowAnchor)).toBe('');
+        // Nothing has to be scrolled for this one
+        await entry.evaluate((one: HTMLElement) => one.click());
         await expect.poll(() => page.evaluate(() => document.documentElement.style.overflowAnchor)).toBe('');
         await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
         const before = await top(entry);
@@ -109,25 +122,66 @@ test.describe('in a narrow window', () => {
         await expect(search).toHaveValue('vp9');
     });
 
-    test('a warning does not cover the focus', async ({ page }) => {
-        await open(page, 'vp9.webm');
+    test('notices cover neither the focus nor most of the window', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await open(page, 'mpeg4.avi');
         await ready(page);
         await button(page, 'Mehr Optionen').click();
         await page.getByText('Feste Größe', { exact: true }).click();
         const height = page.getByRole('spinbutton', { name: 'Höhe in Pixeln' });
-        await height.fill('16384');
-        await height.blur();
-        const alert = page.getByRole('alert');
-        await expect(alert).toBeInViewport({ ratio: 1 });
-        await page.locator('#frame-0').focus();
-        for (let i = 0; i < 30; i++) {
-            await page.keyboard.press('Tab');
-            const hidden = await alert.evaluate((element) => {
-                const [cover, focus] = [element, document.activeElement!].map((one) => one.getBoundingClientRect());
-                return document.activeElement !== document.body && focus!.top >= cover!.top - 1 && focus!.bottom > 0;
+        await height.evaluate((one) => {
+            one.focus({ preventScroll: true });
+            scrollBy(0, one.getBoundingClientRect().bottom - innerHeight + 150);
+        });
+        const notices = page.locator('#notices');
+        /** Whether what has the focus lies above the notices, or is one of them */
+        const free = () =>
+            notices.evaluate((element) => {
+                const focused = document.activeElement!;
+                const place = focused.getBoundingClientRect();
+                const above = place.top >= 0 && place.bottom <= element.getBoundingClientRect().top + 1;
+                return above || element.contains(focused);
             });
-            expect(hidden, await page.evaluate(() => document.activeElement!.outerHTML.slice(0, 200))).toBe(false);
+        const before = (await notices.boundingBox())!.height;
+        // The warning appears while its own field has the focus
+        await height.press('ControlOrMeta+a');
+        await height.pressSequentially('16384');
+        await height.press('Enter');
+        await expect(page.getByRole('alert')).toContainText('Das Bild wird zu groß');
+        await expect.poll(async () => (await notices.boundingBox())!.height).toBeGreaterThan(before);
+        expect((await notices.boundingBox())!.height).toBeLessThanOrEqual(320);
+        await expect(height).toBeFocused();
+        await expect.poll(free).toBe(true);
+
+        await page.locator('#frame-0').focus();
+        for (let i = 0; i < 40; i++) {
+            await page.keyboard.press('Tab');
+            if (await page.evaluate(() => document.activeElement === document.body)) break;
+            await expect
+                .poll(free, { message: await page.evaluate(() => document.activeElement!.outerHTML.slice(0, 200)) })
+                .toBe(true);
         }
+    });
+
+    test('a grid that does not fit leaves the place of the preview as it is', async ({ page }) => {
+        await open(page, 'vp9.webm');
+        await ready(page);
+        await button(page, 'Mehr Optionen').click();
+        await page.getByText('Feste Größe', { exact: true }).click();
+        await page.getByText('Seitenverhältnis sperren', { exact: true }).click();
+        for (const [name, pixels] of Object.entries({ Breite: '1200', Höhe: '200' })) {
+            const field = page.getByRole('spinbutton', { name: `${name} in Pixeln` });
+            await field.fill(pixels);
+            await field.blur();
+        }
+        const settings = page.getByRole('complementary');
+        const place = () => settings.evaluate((one) => one.getBoundingClientRect().top + scrollY);
+        await expect(page.locator('#frame-0')).toBeVisible();
+        const before = await place();
+        for (let i = 0; i < 3; i++) await button(page, 'Zeilen erhöhen').click();
+        await expect(page.getByRole('alert')).toContainText('Das Raster passt nicht');
+        await expect(page.locator('#frame-0')).toHaveCount(0);
+        expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
     });
 });
 
@@ -219,10 +273,29 @@ test('a run says what happens to dropped videos, and the open tab stays', async 
     await drop(page, 'new.mp4');
     await expect(added).toBeVisible();
     await button(page, 'Abbrechen').click();
+    await expect(button(page, 'Zurück zu den Videos')).toBeVisible();
+    await expect(added).toHaveCount(0);
     await button(page, 'Zurück zu den Videos').click();
     await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(3);
     await expect(tab(page, 'Aussehen')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tabpanel', { name: 'Aussehen' })).toBeVisible();
+});
+
+test('a run also says it about dropped videos that are in the list, but not in the run', async ({ page }) => {
+    await page.evaluate(() => delete window.showDirectoryPicker);
+    await open(page, 'vp9.webm');
+    await drop(page, 'other.mp4');
+    const list = page.getByRole('navigation');
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await list.getByRole('listitem').filter({ hasText: 'vp9.webm' }).locator('label').click();
+    await hold(page);
+    await button(list, 'Auswahl speichern').click();
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await drop(page, 'other.mp4');
+    await expect(page.getByRole('status').getByText('Neue Videos hinzugefügt')).toBeVisible();
+    await button(page, 'Abbrechen').click();
+    await button(page, 'Zurück zu den Videos').click();
+    await expect(list.getByRole('listitem')).toHaveCount(2);
 });
 
 test('the selection counts and saves videos that the search hides', async ({ page }) => {
@@ -242,6 +315,26 @@ test('with the keyboard only: add a video, swap a frame, change every tab and sa
     /** Presses Tab until `target` has the focus, which has to be visible all the way */
     const reach = async (target: Locator, key = 'Tab') => {
         for (let i = 0; i < 60; i++) {
+            const stop = await page.evaluate(() => {
+                const focused = document.activeElement!;
+                const { top, bottom, left, right } = focused.getBoundingClientRect();
+                const inside = top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth;
+                // The ring of a field is around its frame, that of a hidden checkbox around its label or a part of it
+                const label = focused.closest('label');
+                const ring = [
+                    focused,
+                    focused.parentElement!,
+                    ...(label ? [label, ...label.querySelectorAll('*')] : []),
+                ].some((one) => {
+                    const { outlineStyle, outlineWidth } = getComputedStyle(one);
+                    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2;
+                });
+                return {
+                    visible: focused === document.body || (inside && ring),
+                    what: focused.outerHTML.slice(0, 200),
+                };
+            });
+            if (i) expect(stop.visible, stop.what).toBe(true);
             if (await target.evaluate((element) => element === document.activeElement)) return;
             await page.keyboard.press(key);
         }

@@ -109,7 +109,7 @@ test('shows every video with its result, and writes a log without folders', asyn
     );
     await expect(row(page, 'broken.mp4')).toContainText('Nicht lesbar');
     await expect(row(page, 'broken.mp4')).toContainText('Übersprungen, die Datei ist beschädigt');
-    await expect(row(page, 'vp9.webm')).toContainText(/00:00:10.*kB.*Gespeichert.*vp9_4x5\.jpg/);
+    await expect(row(page, 'vp9.webm')).toContainText(/webm00:10.*kB.*Gespeichert.*vp9_4x5\.jpg/);
     const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Protokoll herunterladen').click()]);
     const lines = readFileSync(await file.path(), 'utf8').split('\n');
     expect(lines[0]).toBe('Protokoll von ClipSheet');

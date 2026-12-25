@@ -2,12 +2,12 @@ import { expect, test } from 'vitest';
 import { fill, freeName, outputName, readVars, safeName, showVars } from '../../src/core/filename';
 import { DEFAULTS } from '../../src/core/settings';
 
-const p = { name: 'Tag1', grid: '4x5', date: '2026-12-25', duration: '00:47:12' };
+const p = { name: 'Tag1', grid: '4x5', date: '2026-12-25', duration: '47:12' };
 const named = (pattern: string, name = 'Tag1') => outputName({ ...DEFAULTS, pattern }, { ...p, name }, 'mkv');
 const size = (text: string) => new TextEncoder().encode(text).length;
 
 test('fills placeholders once', () => {
-    expect(fill('{name} {grid} {date} {duration} {other}', p)).toBe('Tag1 4x5 2026-12-25 00:47:12 {other}');
+    expect(fill('{name} {grid} {date} {duration} {other}', p)).toBe('Tag1 4x5 2026-12-25 47:12 {other}');
     expect(fill('{name}', { ...p, name: '{grid} $&' })).toBe('{grid} $&');
 });
 
@@ -19,7 +19,7 @@ test('builds the name of the file', () => {
     expect(outputName({ ...DEFAULTS, extMode: 'own' }, p, 'mkv')).toBe('Tag1_4x5.preview.jpg');
     expect(outputName({ ...DEFAULTS, extMode: 'own', extOwn: '.a/b. ' }, p, 'mkv')).toBe('Tag1_4x5.a_b.jpg');
     expect(outputName({ ...DEFAULTS, extMode: 'own', extOwn: ' ' }, p, 'mkv')).toBe('Tag1_4x5.jpg');
-    expect(named('a/b:c*{duration}')).toBe('a_b_c_00-47-12.jpg');
+    expect(named('a/b:c*{duration}')).toBe('a_b_c_47-12.jpg');
     expect(named('')).toBe('1.jpg');
     expect(named(' .. ')).toBe('1.jpg');
 });

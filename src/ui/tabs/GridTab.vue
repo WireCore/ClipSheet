@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Button, Collapse, Field, IconButton, NumberInput, Select, Slider, Switch } from '@wirecore/wirelayer-vue';
 import { computed, ref } from 'vue';
-import { clock } from '../../core/format';
+import { durationText } from '../../core/format';
 import { LIMITS, SIZES, type Settings } from '../../core/settings';
 import { t } from '../../i18n';
 import { useSettings } from '../../store/settings';
@@ -21,8 +21,6 @@ function count(key: 'cols' | 'rows', by: 1 | -1) {
     const value = clamp(key, settings[key] + by);
     if (value !== settings[key]) change({ [key]: value });
 }
-
-const minutes = (value: number) => clock(value).slice(3);
 
 const more = ref(false);
 
@@ -94,8 +92,8 @@ const crops = computed<{ value: Settings['crop']; label: string }[]>(() => [
         </div>
         <Slider v-bind="slider('gap')" :label="t('grid.gap')" :format-value="px" />
         <hr class="border-line" />
-        <Slider v-bind="slider('skipStart')" :step="10" :label="t('grid.skipStart')" :format-value="minutes" />
-        <Slider v-bind="slider('skipEnd')" :step="10" :label="t('grid.skipEnd')" :format-value="minutes" />
+        <Slider v-bind="slider('skipStart')" :step="10" :label="t('grid.skipStart')" :format-value="durationText" />
+        <Slider v-bind="slider('skipEnd')" :step="10" :label="t('grid.skipEnd')" :format-value="durationText" />
         <Switch
             :checked="settings.avoidBlank"
             :description="t('grid.avoidBlankHint')"

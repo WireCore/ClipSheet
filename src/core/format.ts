@@ -6,6 +6,9 @@ export function clock(seconds: number): string {
         .join(':');
 }
 
+/** The length of a video; hours only from one hour on */
+export const durationText = (seconds: number) => clock(seconds).replace(/^00:/, '');
+
 /** A file size in decimal units, with one decimal below 10 */
 export function bytes(n: number, locale: string): string {
     const units = ['kilobyte', 'megabyte', 'gigabyte'];
