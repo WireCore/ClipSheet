@@ -1,12 +1,13 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { estimateJpg } from '../core/estimate';
 import type { Rect } from '../core/layout';
+import type { Settings } from '../core/settings';
 import { drawSheet, encodeSheet } from '../draw/export';
 import { encode } from '../draw/encode';
 import { abortable } from '../engine/abortable';
 import { lang } from '../i18n';
 import { usePictures } from './pictures';
-import { alone, drawWith, imageError } from './save';
+import { alone, drawWith, imageError, snapshot } from './save';
 import { useSettings } from './settings';
 import { engine, useVideos } from './videos';
 
@@ -27,6 +28,8 @@ const PART = { width: 880, height: 496 };
 const BLOCK = 16;
 /** Time without further changes before the JPG is encoded again */
 const DELAY = 300;
+/** More pixels need several GB while the PNG is encoded */
+const MAX_PIXELS = 64_000_000;
 
 const { settings } = useSettings();
 const { current } = useVideos();
@@ -62,14 +65,16 @@ const size = computed(() => {
     return { bytes: measured ?? estimateJpg(settings, info.width / info.height), measured: measured !== undefined };
 });
 
+/** Can be saved, but not compared. Other sizes than a fixed one always have fewer pixels. */
+const tooLarge = computed(() => settings.fixedSize && settings.fixedWidth * settings.fixedHeight > MAX_PIXELS);
+
 let controller: AbortController | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Encodes the JPG with the quality of the slider; null while there is no image */
 let update: (() => Promise<void>) | null = null;
 
 /** Copies the part around a frame in the middle */
-function cut(canvas: OffscreenCanvas, cells: Rect[], part: OffscreenCanvas) {
-    const { cols, rows } = settings;
+function cut(canvas: OffscreenCanvas, cells: Rect[], { cols, rows }: Settings, part: OffscreenCanvas) {
     const cell = cells[Math.floor(rows / 2) * cols + Math.floor(cols / 2)] ?? cells[0]!;
     const width = (part.width = Math.min(PART.width, canvas.width));
     const height = (part.height = Math.min(PART.height, canvas.height));
@@ -80,8 +85,16 @@ function cut(canvas: OffscreenCanvas, cells: Rect[], part: OffscreenCanvas) {
     part.getContext('2d')!.drawImage(canvas, x, y, width, height, 0, 0, width, height);
 }
 
-/** Shows the image, and keeps it up to date until `signal` is aborted or something fails */
-async function show({ canvas, cells }: Awaited<ReturnType<typeof drawSheet>>, signal: AbortSignal): Promise<void> {
+/**
+ * Shows the image, and keeps it up to date until `signal` is aborted or something fails. `known`: measured sizes of the
+ * JPG by its quality, to which new ones are added.
+ */
+async function show(
+    { canvas, cells }: Awaited<ReturnType<typeof drawSheet>>,
+    s: Settings,
+    known: Record<number, number>,
+    signal: AbortSignal
+): Promise<void> {
     const urls = new Set<string>();
     const revoke = (url: string) => {
         urls.delete(url);
@@ -103,10 +116,10 @@ async function show({ canvas, cells }: Awaited<ReturnType<typeof drawSheet>>, si
             if (over) throw new Error('closed');
             const url = URL.createObjectURL(blob);
             urls.add(url);
-            return { url, quality: q, size: null as number | null };
+            return { url, quality: q, size: (format === 'jpg' && known[q]) || null };
         };
         signal.throwIfAborted();
-        cut(canvas, cells, part);
+        cut(canvas, cells, s, part);
         const original = await side('png', 100);
         let jpg = await side('jpg', quality.value);
         const publish = () => (state.value = { kind: 'shown', original, jpg });
@@ -119,11 +132,13 @@ async function show({ canvas, cells }: Awaited<ReturnType<typeof drawSheet>>, si
             };
             const measure = (format: 'jpg' | 'png', one: typeof jpg) => {
                 const job = async () => {
-                    if (over || (one !== jpg && one !== original)) return;
+                    if (over || one.size !== null || (one !== jpg && one !== original)) return;
                     const { size } = await encodeSheet(canvas, format, one.quality);
                     if (over) return;
-                    one.size = size;
-                    if (format === 'jpg') sizes.value[one.quality] = size;
+                    if (format === 'jpg') known[one.quality] = size;
+                    // The slider can have left and come back in the meantime
+                    const now = format === 'jpg' ? jpg : original;
+                    if (now.quality === one.quality) now.size = size;
                     publish();
                 };
                 queue = queue.then(job).catch(fail);
@@ -161,17 +176,22 @@ async function open(): Promise<void> {
     const video = current.value;
     if (!video?.info || video.error) return;
     const { signal } = (controller = new AbortController());
-    quality.value = settings.quality;
+    const image = snapshot(video);
+    const { s } = image;
+    const before = look.value;
+    quality.value = s.quality;
     const progress = (done: number) => {
-        if (!signal.aborted) state.value = { kind: 'drawing', done, count: settings.cols * settings.rows };
+        if (!signal.aborted) state.value = { kind: 'drawing', done, count: s.cols * s.rows };
     };
     progress(0);
     try {
         await alone(signal, async () => {
-            const sheet = await drawWith(video, signal, (v, s, assets) =>
+            const sheet = await drawWith(image, signal, (v, s, assets) =>
                 drawSheet(engine, v, s, assets, progress, signal)
             );
-            await show(sheet, signal);
+            // Frames that the preview has not decided yet can be other ones when the image is saved
+            const lasting = image.final && look.value === before;
+            await show(sheet, s, lasting ? sizes.value : {}, signal);
         });
     } catch (error) {
         if (!signal.aborted) state.value = { kind: 'failed', error: imageError(error), video: video.file.name };
@@ -191,5 +211,5 @@ function choose(value: number) {
 }
 
 export function useCompare() {
-    return { state, quality, size, open, close, choose };
+    return { state, quality, size, tooLarge, open, close, choose };
 }

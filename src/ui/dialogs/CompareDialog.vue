@@ -25,11 +25,12 @@ import { Split } from '../icons';
 const props = defineProps<{ locked: string }>();
 const { settings, change } = useSettings();
 const { state: saving } = useSave();
-const { state, quality, size, open: start, close, choose } = useCompare();
+const { state, quality, size, tooLarge, open: start, close, choose } = useCompare();
 
-const locked = computed(() =>
-    saving.value?.kind === 'running' ? t('save.running', { name: saving.value.video }) : props.locked
-);
+const locked = computed(() => {
+    if (saving.value?.kind === 'running') return t('save.running', { name: saving.value.video });
+    return props.locked || (tooLarge.value ? t('compare.tooLarge') : '');
+});
 const fileSize = (n: number | null) => (n === null ? t('compare.measuring') : bytes(n, lang.value));
 const sizeText = computed(() => {
     if (!size.value || props.locked) return '';

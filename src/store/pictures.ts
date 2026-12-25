@@ -30,8 +30,8 @@ function put(key: PictureKey, picture: Picture | null) {
     pictures[key] = picture;
 }
 
-/** What is being read; never rejects */
-const jobs = { image: Promise.resolve(false), logo: Promise.resolve(false) };
+/** The picture that there will be if nothing else is chosen; never rejects. Only counts while `reading`. */
+const jobs: Record<PictureKey, Promise<Blob | null>> = { image: Promise.resolve(null), logo: Promise.resolve(null) };
 
 /** Takes the picture that `source` gives, unless there is none, or something newer comes first. `name`: of a file */
 function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: string | null): Promise<boolean> {
@@ -39,12 +39,15 @@ function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: s
     reading[key] = true;
     errors[key] = null;
     lost[key] = false;
+    // It stays if the new one cannot be read
+    let result = pictures[key]?.blob ?? null;
     const job = async () => {
         try {
             const file = await source;
             if (!file) return false;
             const blob = await importImage(file);
             const bitmap = await createImageBitmap(blob);
+            result = blob;
             if (request === requests[key]) put(key, { name, blob, bitmap });
             else bitmap.close();
             return request === requests[key];
@@ -57,7 +60,9 @@ function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: s
             if (request === requests[key]) reading[key] = false;
         }
     };
-    return (jobs[key] = job());
+    const done = job();
+    jobs[key] = done.then(() => result);
+    return done;
 }
 
 /** Stores a picture for the next visit. If that fails, the one before must not come back either. */
@@ -104,12 +109,16 @@ function restore() {
     for (const key of ['image', 'logo'] as const) void read(key, kvGet<Blob>(key), null);
 }
 
-/** Resolves when no picture is being read */
-async function settled() {
-    // Meanwhile another one can have been chosen
-    while (reading.image || reading.logo) await Promise.all([jobs.image, jobs.logo]);
+/** The pictures that are switched on now, once they are read. What is chosen later is not among them. */
+async function taken(): Promise<Record<PictureKey, Blob | null>> {
+    const of = (key: PictureKey) => {
+        if (!settings[key]) return null;
+        return reading[key] ? jobs[key] : (pictures[key]?.blob ?? null);
+    };
+    const [image, logo] = await Promise.all([of('image'), of('logo')]);
+    return { image, logo };
 }
 
 export function usePictures() {
-    return { pictures, reading, errors, lost, choose, remove, use, restore, settled };
+    return { pictures, reading, errors, lost, choose, remove, use, restore, taken };
 }

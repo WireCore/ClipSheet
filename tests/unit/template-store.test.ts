@@ -92,6 +92,19 @@ test('a change while the template is being written is not part of it', async () 
     }
 });
 
+test('a template gets what was set at the click, also when its logo is still being read', async () => {
+    templates.choose('a');
+    const saving = templates.save('X');
+    const exporting = templates.exportCurrent();
+    store.change({ gap: 1 });
+    await tick();
+    imports[0]!.resolve();
+    const name = await saving;
+    await exporting;
+    expect(named(name)).toMatchObject({ settings: { gap: 6, logo: true }, logo: LOGO });
+    expect(store.presetId.value).toBeNull();
+});
+
 test('a template without a picture leaves the one of the user alone', async () => {
     await chooseA();
     expect(stored.get('logo')).toBe(LOGO);

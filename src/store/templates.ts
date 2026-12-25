@@ -1,7 +1,7 @@
 import { computed, shallowRef } from 'vue';
 import { safeName } from '../core/filename';
 import { PRESETS } from '../core/presets';
-import { parseSettings } from '../core/settings';
+import { parseSettings, type Settings } from '../core/settings';
 import {
     complete,
     exportTemplate,
@@ -22,7 +22,7 @@ import { useSettings } from './settings';
 const PREFIX = 'template:';
 
 const { settings, presetId, apply } = useSettings();
-const { pictures, use, settled } = usePictures();
+const { pictures, use, taken } = usePictures();
 
 /** The templates of the user by name */
 const own = shallowRef<Template[]>([]);
@@ -57,16 +57,13 @@ async function add(template: Template): Promise<Template> {
     return added;
 }
 
-/** A copy of the current settings with the pictures that they show; both only fit together after `settled` */
-function snapshot(name: string): Template {
-    const picture = (key: 'image' | 'logo') => (settings[key] && pictures[key]?.blob) || null;
-    return complete({
-        id: newId(),
-        name,
-        settings: parseSettings(settings),
-        image: picture('image'),
-        logo: picture('logo'),
-    });
+const templateOf = (name: string, settings: Settings, pictures: Pick<Template, 'image' | 'logo'>): Template =>
+    complete({ id: newId(), name, settings, ...pictures });
+
+/** The current settings with the pictures that belong to them, whatever changes while those are being read */
+async function snapshot(name: string): Promise<Template> {
+    const copy = parseSettings(settings);
+    return templateOf(name, copy, await taken());
 }
 
 let saving = false;
@@ -74,12 +71,12 @@ let saving = false;
 async function save(name: string): Promise<string> {
     saving = true;
     try {
-        await settled();
-        const copy = snapshot(name);
+        const copy = await snapshot(name);
         const before = presetId.value;
         const added = await add(copy);
         // The dialog can be closed by now, and the settings changed
-        const now = snapshot(name);
+        const shown = (key: 'image' | 'logo') => (settings[key] && pictures[key]?.blob) || null;
+        const now = templateOf(name, parseSettings(settings), { image: shown('image'), logo: shown('logo') });
         const same =
             now.image === copy.image &&
             now.logo === copy.logo &&
@@ -111,11 +108,7 @@ async function remove(id: string) {
 
 /** Writes what is chosen, or the current settings if they are the user's own; gives back the name */
 async function exportCurrent(): Promise<string> {
-    let template = own.value.find((one) => one.id === presetId.value);
-    if (!template) {
-        await settled();
-        template = snapshot(title.value);
-    }
+    const template = own.value.find((one) => one.id === presetId.value) ?? (await snapshot(title.value));
     const json = await exportTemplate(template);
     void download(`${safeName(`clipsheet-${template.name}`)}.json`, new Blob([json], { type: 'application/json' }));
     return template.name;

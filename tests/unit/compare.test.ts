@@ -4,9 +4,12 @@ import type { Frame, FrameRequest, VideoInfo } from '../../src/engine/types';
 import type { Video } from '../../src/store/videos';
 
 const info = { duration: 100, width: 1920, height: 1080 } as VideoInfo;
+/** Nothing is read any more */
+let stuck: boolean;
 const engine = {
     probe: vi.fn(async () => info),
     async *frames(_: File, request: FrameRequest): AsyncGenerator<Frame> {
+        if (stuck) await new Promise(() => {});
         for (const [index, time] of request.times.entries())
             yield { index, time, bitmap: { close() {} } as ImageBitmap };
     },
@@ -70,6 +73,7 @@ beforeEach(async () => {
     vi.stubGlobal('window', {});
     vi.stubGlobal('document', { createElement: () => ({ click() {} }) });
     vi.stubGlobal('OffscreenCanvas', Canvas);
+    stuck = false;
     whole = [];
     part = [];
     urls = new Set();
@@ -310,6 +314,87 @@ test('a measured size counts until something changes that matters', async () => 
     videos.current.value = videos.list.value[1]!;
     await tick();
     expect(size()).toEqual(estimated);
+});
+
+test('a size measured with an unfinished preview does not count, because its frames can still change', async () => {
+    stuck = true;
+    store.change({ skipStart: 20 });
+    await tick(1000);
+    expect(videos.reading.value).toBe(true);
+    await open();
+    whole[0]!.finish(300);
+    await tick();
+    expect(shown().jpg.size).toBe(300);
+    expect(comparing.size.value?.measured).toBe(false);
+});
+
+test('a known size is not measured again', async () => {
+    await open();
+    await choose(40);
+    part[2]!.finish(1);
+    await tick();
+    // Back while the size for 85 is still being measured
+    await choose(85);
+    part[3]!.finish(1);
+    await tick();
+    whole[0]!.finish(300);
+    await tick();
+    expect(shown().jpg).toMatchObject({ quality: 85, size: 300 });
+    whole[1]!.finish(900);
+    await tick();
+    expect(whole.map(({ quality }) => quality)).toEqual([85, 100]);
+    await choose(40);
+    part[4]!.finish(1);
+    await tick();
+    whole[2]!.finish(100);
+    await tick();
+    await choose(85);
+    part[5]!.finish(1);
+    await tick();
+    expect(shown().jpg).toMatchObject({ quality: 85, size: 300 });
+    expect(whole).toHaveLength(3);
+});
+
+test('compares what was set when it was opened', async () => {
+    let finish!: (result: unknown) => void;
+    exportSheet.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    void saving.save();
+    await tick();
+    void comparing.open();
+    store.change({ cols: 6 });
+    finish({ sheet: new Blob(['x']), singles: [] });
+    await tick();
+    expect(drawSheet.mock.lastCall![2]).toMatchObject({ cols: 4 });
+    expect(comparing.state.value).toMatchObject({ count: 20 });
+    part[0]!.finish(1);
+    await tick();
+    part[1]!.finish(1);
+    await tick();
+    whole[0]!.finish(300);
+    await tick();
+    // It is not the size for the settings of now
+    expect(shown().jpg.size).toBe(300);
+    expect(comparing.size.value?.measured).toBe(false);
+});
+
+test('a save that waits for a closed comparison keeps what was set at the click', async () => {
+    await open();
+    comparing.close();
+    const times = { ...videos.times.value };
+    const done = saving.save();
+    await tick();
+    videos.add([{ file: new File(['xx'], 'b.mp4'), path: [], folder: null }]);
+    store.change({ cols: 6, format: 'png' });
+    videos.current.value = videos.list.value[1]!;
+    await tick(1000);
+    whole[0]!.finish(300);
+    await tick(1000);
+    await done;
+    const [, video, s] = exportSheet.mock.lastCall as [unknown, Video, Settings];
+    expect(video.file.name).toBe('a.mp4');
+    expect(video.overrides).toEqual(times);
+    expect(s).toMatchObject({ cols: 4, format: 'jpg' });
+    expect(saving.state.value).toMatchObject({ kind: 'saved', name: 'a_4x5.jpg' });
 });
 
 test('says what went wrong and releases the canvas', async () => {

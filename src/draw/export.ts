@@ -26,6 +26,8 @@ export async function drawSheet(
     await loadFonts(s, JSON.stringify(content));
     const measure = new OffscreenCanvas(1, 1).getContext('2d')!;
     const l = layout(s, info.width / info.height, measureHeader(measure, s, content));
+    // Normally nobody gets here with it, because saving is locked
+    if (l.tooLarge || l.tooTight) throw new Error('size of the image');
     const { w, h } = l.cells[0]!;
     const zoom = s.singles ? 1 : Math.min(1, Math.max(w / info.width, h / info.height));
     const request = frameRequest(info, s, v.overrides, zoom);

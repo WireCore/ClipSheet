@@ -154,34 +154,40 @@ test('an export has its own copies of the pictures that are switched on, and clo
     expect(closed).toEqual([2, 2, 3]);
 });
 
-test('waits for a picture that is still being read, with the settings that belong to it', async () => {
+test('waits for a picture that is still being read, and saves what was set at the click', async () => {
     vi.stubGlobal('createImageBitmap', async ({ size }: Blob) => ({ size, close() {} }));
     const store = (await import('../../src/store/pictures')).usePictures();
+    const { apply } = (await import('../../src/store/settings')).useSettings();
     await open();
+    videos.add([{ file: new File(['xx'], 'b.mp4'), path: [], folder: null }]);
+    await vi.advanceTimersByTimeAsync(0);
+    const first = videos.current.value!;
     change({ logo: true });
     store.use('logo', new Blob(['xxx']));
+    await vi.advanceTimersByTimeAsync(0);
+    const finish = imported;
+    const times = { ...videos.times.value };
     const done = saving.save();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(exportSheet).not.toHaveBeenCalled();
     expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'frames', done: 0, count: 20 });
-    change({ cols: 3, logo: false });
+
+    // Another template with another logo, a size that cannot be saved, another video, and the first one is removed
+    apply('dense');
+    store.use('logo', new Blob(['xxxx']));
+    change({ logo: true, cols: 6, format: 'png', fixedSize: true, fixedWidth: 16384, fixedHeight: 16384 });
+    videos.current.value = videos.list.value[1]!;
+    videos.remove([first.id]);
     imported();
+    finish();
     await vi.advanceTimersByTimeAsync(1000);
     await done;
     const [, video, s, assets] = exportSheet.mock.lastCall as [unknown, Video, Settings, unknown];
-    expect(s).toMatchObject({ cols: 3, logo: false });
-    expect(assets).toMatchObject({ logo: null });
-    // The frames belong to the new grid, too
-    expect(Object.keys(video.overrides).length % 15).toBe(0);
-
-    change({ logo: true });
-    store.use('logo', new Blob(['xxxx']));
-    const second = saving.save();
-    await vi.advanceTimersByTimeAsync(0);
-    imported();
-    await vi.advanceTimersByTimeAsync(1000);
-    await second;
-    expect(exportSheet.mock.lastCall![3]).toMatchObject({ logo: { size: 4 } });
+    expect(video.file.name).toBe('a.mp4');
+    expect(video.overrides).toEqual(times);
+    expect(s).toMatchObject({ cols: 4, format: 'jpg', fixedSize: false, logo: true });
+    expect(assets).toMatchObject({ logo: { size: 3 } });
+    expect(saving.state.value).toMatchObject({ kind: 'saved', name: 'a_4x5.jpg' });
 });
 
 test('can be cancelled while a picture is being read', async () => {

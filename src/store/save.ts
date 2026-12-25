@@ -19,7 +19,7 @@ type SaveState =
 
 const { settings } = useSettings();
 const { list, current } = useVideos();
-const { pictures, settled } = usePictures();
+const { taken } = usePictures();
 
 const state = ref<SaveState | null>(null);
 /** Kept in memory only */
@@ -77,7 +77,7 @@ async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> {
 
 /** Bitmaps of its own for an export, because the user can replace or remove the pictures in the meantime */
 async function withAssets<T>(
-    { image, logo }: Record<keyof Assets, Blob | false | undefined>,
+    { image, logo }: Record<keyof Assets, Blob | null>,
     job: (assets: Assets) => Promise<T>
 ): Promise<T> {
     const assets: Assets = { image: null, logo: null };
@@ -104,20 +104,26 @@ export function alone<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T>
     return abortable(run, signal);
 }
 
-/**
- * Gives `draw` what belongs into the image of a video, once all pictures are read, and all at once, so that it fits
- * together. Changes from then on are for the next image.
- */
+/** What belongs into the image of a video at this moment, whatever changes until it is drawn */
+export function snapshot(video: Video) {
+    const times = current.value === video ? usedTimes() : null;
+    return {
+        v: { ...video, overrides: times ?? { ...video.overrides } } as Video,
+        s: structuredClone(toRaw(settings)),
+        /** Never rejects */
+        pictures: taken(),
+        /** The preview has all its frames, so they are the ones of every image with these settings */
+        final: !!times,
+    };
+}
+
+/** Holds the engine for `draw`, once the pictures are read */
 export async function drawWith<T>(
-    video: Video,
+    { v, s, pictures }: ReturnType<typeof snapshot>,
     signal: AbortSignal,
     draw: (v: Video, s: Settings, assets: Assets) => Promise<T>
 ): Promise<T> {
-    await abortable(settled(), signal);
-    const times = current.value === video ? usedTimes() : null;
-    const v: Video = { ...video, overrides: times ?? { ...video.overrides } };
-    const s = structuredClone(toRaw(settings));
-    const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
+    const blobs = await abortable(pictures, signal);
     return withAssets(blobs, (assets) => holdEngine(() => draw(v, s, assets)));
 }
 
@@ -130,8 +136,12 @@ let busy = false;
 async function save(): Promise<void> {
     const video = current.value;
     if (busy || !video?.info || video.error) return;
-    busy = true;
     const beside = place.value === 'beside';
+    // The click counts for everything, however long the dialogs and the waiting take
+    const image = snapshot(video);
+    const { v, s } = image;
+    s.target = beside ? 'beside' : 'folder';
+    busy = true;
     const own = (controller = new AbortController());
     let written = 0;
     let errorKey: (error: unknown) => string = writeError;
@@ -144,18 +154,14 @@ async function save(): Promise<void> {
 
         const running = (unit: 'frames' | 'files', done: number, count: number) =>
             (state.value = { kind: 'running', video: video.file.name, unit, done, count });
-        running('frames', 0, settings.cols * settings.rows);
+        const progress = (done: number) => {
+            if (!own.signal.aborted) running('frames', done, s.cols * s.rows);
+        };
+        progress(0);
         errorKey = imageError;
-        const { v, s, sheet, singles } = await alone(own.signal, () =>
-            drawWith(video, own.signal, async (v, s, assets) => {
-                const progress = (done: number) => {
-                    if (!own.signal.aborted) running('frames', done, s.cols * s.rows);
-                };
-                progress(0);
-                return { v, s, ...(await exportSheet(engine, v, s, assets, progress, own.signal)) };
-            })
+        const { sheet, singles } = await alone(own.signal, () =>
+            drawWith(image, own.signal, (v, s, assets) => exportSheet(engine, v, s, assets, progress, own.signal))
         );
-        s.target = beside ? 'beside' : 'folder';
 
         errorKey = writeError;
         const output = new Output(target, s);

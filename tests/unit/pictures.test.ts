@@ -15,6 +15,7 @@ vi.mock('../../src/files/image', async (original) => ({
 }));
 
 let store: ReturnType<(typeof import('../../src/store/pictures'))['usePictures']>;
+let settings: ReturnType<(typeof import('../../src/store/settings'))['useSettings']>['settings'];
 let ImageError: (typeof import('../../src/files/image'))['ImageError'];
 const close = vi.fn();
 beforeEach(async () => {
@@ -25,6 +26,7 @@ beforeEach(async () => {
     kv.set.mockReset().mockResolvedValue(undefined);
     vi.stubGlobal('createImageBitmap', async (blob: Blob) => ({ size: blob.size, close: () => close(blob.size) }));
     store = (await import('../../src/store/pictures')).usePictures();
+    ({ settings } = (await import('../../src/store/settings')).useSettings());
     ({ ImageError } = await import('../../src/files/image'));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -153,7 +155,8 @@ test('a picture of a template replaces the one before, even when it cannot be re
     store.use('logo', blob(2));
     expect(store.pictures.logo).toBeNull();
     let done = false;
-    void store.settled().then(() => (done = true));
+    settings.logo = true;
+    void store.taken().then(({ logo }) => (done = logo === null));
     await tick();
     expect(done).toBe(false);
     imports[1]!.reject(new ImageError('unreadable'));
@@ -180,18 +183,39 @@ test('another picture means settings of the user', async () => {
     }
 });
 
-test('waits for the last picture, also when it replaces one that was being read', async () => {
+test('gives the pictures of now, whatever is chosen while they are being read', async () => {
+    settings.logo = true;
+    const sizes = async (taken: ReturnType<typeof store.taken>) => {
+        const { image, logo } = await taken;
+        return [image?.size, logo?.size];
+    };
+    const none = store.taken();
     store.use('logo', blob(1));
-    let done = false;
-    void store.settled().then(() => (done = true));
-    await tick();
+    const first = store.taken();
     store.use('logo', blob(2));
+    const second = store.taken();
+    store.remove('logo');
+    const removed = store.taken();
     await tick();
-    imports[0]!.resolve(blob(1));
-    await tick();
-    expect(done).toBe(false);
     imports[1]!.resolve(blob(2));
+    imports[0]!.resolve(blob(1));
+    expect(await Promise.all([none, first, second, removed].map(sizes))).toEqual([
+        [undefined, undefined],
+        [undefined, 1],
+        [undefined, 2],
+        [undefined, undefined],
+    ]);
+
+    // One that cannot be read leaves the one that is shown
+    await choose('a.png');
+    imports[2]!.resolve(blob(3));
     await tick();
-    expect(done).toBe(true);
-    expect(store.pictures.logo).toMatchObject({ bitmap: { size: 2 } });
+    await choose('outdated.png');
+    await choose('broken.png');
+    const kept = store.taken();
+    imports[3]!.resolve(blob(4));
+    imports[4]!.reject(new ImageError('unreadable'));
+    expect(await sizes(kept)).toEqual([undefined, 3]);
+    settings.logo = false;
+    expect(await sizes(store.taken())).toEqual([undefined, undefined]);
 });

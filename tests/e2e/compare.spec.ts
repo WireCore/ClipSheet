@@ -53,6 +53,8 @@ const quality = (page: Page) => dialog(page).getByRole('slider', { name: 'Qualit
 const divider = (page: Page) => dialog(page).getByRole('slider', { name: 'Trennlinie zwischen Original und JPG' });
 const original = (page: Page) => dialog(page).locator('[data-size=original]');
 const jpg = (page: Page) => dialog(page).locator('[data-size=jpg]');
+/** Chromium encodes when the page is idle. While it is busy, every one of the encodings waits for more than a second. */
+const ENCODING = { timeout: 15_000 };
 const measured = /^\d[\d.,]* [kM]B$/;
 /** Moves the slider in the dialog, whose lowest value is 30 */
 async function moveTo(page: Page, value: number) {
@@ -72,8 +74,8 @@ test('shows the sizes of the files that are saved, and pixels of the JPG that is
     await ready(page);
     await expect(panel(page).getByText(/^Etwa \d/)).toBeVisible();
     await compareButton(page).click();
-    await expect(original(page)).toHaveText(measured);
-    await expect(jpg(page)).toHaveText(measured);
+    await expect(original(page)).toHaveText(measured, ENCODING);
+    await expect(jpg(page)).toHaveText(measured, ENCODING);
     const [png85, jpg85] = [await original(page).textContent(), await jpg(page).textContent()];
     await expect(dialog(page).getByRole('status')).toHaveText(`Original: ${png85}. JPG, 85 %: ${jpg85}`);
     // The part that is shown, encoded alone
@@ -130,15 +132,17 @@ test('a lower quality makes a smaller file; closing keeps the settings and apply
     const setting = panel(page).getByRole('slider', { name: 'Qualität' });
     const template = page.getByRole('button', { name: /^Vorlage / });
     await compareButton(page).click();
-    await expect(jpg(page)).toHaveText(measured);
+    await expect(jpg(page)).toHaveText(measured, ENCODING);
     const size = async () => parseFloat((await jpg(page).textContent())!.replace(',', '.'));
     await moveTo(page, 90);
     await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 90 %' })).toBeVisible();
-    await expect(jpg(page)).toHaveText(measured);
+    await expect(jpg(page)).toHaveText(measured, ENCODING);
     const high = await size();
     await moveTo(page, 40);
     await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible();
-    await expect(jpg(page)).toHaveText(measured);
+    await expect(jpg(page)).toHaveText(measured, ENCODING);
+    // It has been there all the time, although the picture and the sizes have changed
+    await expect(quality(page)).toBeFocused();
     const low = await jpg(page).textContent();
     expect(await size()).toBeLessThan(high);
     await dialog(page).getByRole('button', { name: 'Schließen' }).click();
@@ -151,7 +155,7 @@ test('a lower quality makes a smaller file; closing keeps the settings and apply
     await expect(quality(page)).toHaveAttribute('aria-valuenow', '85');
     await moveTo(page, 40);
     await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible();
-    await expect(jpg(page)).toHaveText(measured);
+    await expect(jpg(page)).toHaveText(measured, ENCODING);
     await dialog(page).getByRole('button', { name: 'Übernehmen' }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(compareButton(page)).toBeFocused();
@@ -248,6 +252,32 @@ test('is locked with a reason, and not offered for PNG', async ({ page }) => {
     await expect(panel(page).getByText(/^Etwa/)).toHaveCount(0);
 });
 
+test('compares up to 64 megapixels, and saves more', async ({ page }) => {
+    await open(page, 'vp9.webm');
+    await ready(page);
+    await page.getByRole('tab', { name: 'Raster' }).click();
+    await page.getByRole('tabpanel', { name: 'Raster' }).getByRole('button', { name: 'Mehr Optionen' }).click();
+    await page.getByText('Feste Größe', { exact: true }).click();
+    await page.getByText('Seitenverhältnis sperren', { exact: true }).click();
+    const side = async (name: string, value: string) => {
+        const field = page.getByRole('spinbutton', { name });
+        await field.fill(value);
+        await field.blur();
+    };
+    await side('Breite in Pixeln', '8000');
+    await side('Höhe in Pixeln', '8000');
+    await page.getByRole('tab', { name: 'Speichern' }).click();
+    await expect(compareButton(page)).toBeEnabled();
+    await page.getByRole('tab', { name: 'Raster' }).click();
+    await side('Breite in Pixeln', '8001');
+    await page.getByRole('tab', { name: 'Speichern' }).click();
+    await expect(compareButton(page)).toBeDisabled();
+    await expect(compareButton(page)).toHaveAccessibleDescription('Vergleichen geht nur bis 64 Megapixel.');
+    await expect(page.locator('#compare-locked')).toBeVisible();
+    await expect(panel(page).getByText(/^Etwa \d/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Diese Videovorschau speichern' })).toBeEnabled();
+});
+
 test('says when the image cannot be created', async ({ page }) => {
     await open(page, 'vp9.webm');
     await ready(page);
@@ -261,6 +291,7 @@ test('says when the image cannot be created', async ({ page }) => {
     });
     await compareButton(page).click();
     await expect(dialog(page).getByRole('alert')).toContainText('Das Bild konnte nicht erstellt werden');
+    await expect(dialog(page).getByRole('alert')).toContainText('versuche es noch einmal');
     await expect(divider(page)).toHaveCount(0);
     expect(await page.evaluate(() => window.urls.size)).toBe(0);
     await dialog(page).getByRole('button', { name: 'Schließen' }).click();
@@ -271,7 +302,7 @@ test('fits on a narrow screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, 'vp9.webm');
     await compareButton(page).click();
-    await expect(original(page)).toHaveText(measured);
+    await expect(original(page)).toHaveText(measured, ENCODING);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     expect(await dialog(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(dialog(page).getByRole('button', { name: 'Übernehmen' })).toBeInViewport({ ratio: 1 });
