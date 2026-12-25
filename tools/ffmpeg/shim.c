@@ -21,6 +21,7 @@
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 #include <math.h>
 #include <stdio.h>
@@ -28,13 +29,25 @@
 
 #define IO_BUFFER (256 * 1024)
 #define MAX_SIDE 16384
-/* Consecutive failures without a single frame after which the rest of the file counts as garbage */
-#define MAX_ERRORS 1000
+/*
+ * How far one search reads without getting a single frame, so that a damaged file of 10 GB is not read to its end:
+ *   MAX_TRIES   video packets and read errors. Decode errors get no lower limit of their own, because a healthy
+ *               decoder also reports them until the first keyframe. 3000 are 50 s at 60 fps, far more than the usual
+ *               distance between keyframes.
+ *   MAX_PACKETS total size of those packets in bytes: 20 s at 100 Mbit/s.
+ *   MAX_GAP     bytes read for a single video packet. Tracks are interleaved much more closely than that.
+ * A healthy file that exceeds a limit after a seek is not lost: cs_frame tries again from an earlier position, and at
+ * the start of the file the first packet is a keyframe.
+ */
+#define MAX_TRIES 3000
+#define MAX_PACKETS (256 * 1024 * 1024)
+#define MAX_GAP (64 * 1024 * 1024)
 /* Seconds past the target after which the search for a frame ends */
 #define SEARCH_AHEAD 30
 
 static struct {
     int64_t size, position;
+    int64_t budget; /* bytes until io_read pretends the file ends */
     int read_failed;
     AVIOContext *io;
     AVFormatContext *format;
@@ -59,7 +72,7 @@ EM_JS(int, js_read, (uint8_t *target, double offset, int length), {
         HEAPU8.set(data, target);
         return data.length;
     } catch (error) {
-        Module.readError = error;
+        Module.readError = error ?? new Error('read failed');
         return -1;
     }
 })
@@ -70,7 +83,7 @@ static int io_read(void *opaque, uint8_t *buffer, int length)
 {
     int count;
 
-    if (cs.position >= cs.size)
+    if (cs.position >= cs.size || cs.budget <= 0)
         return AVERROR_EOF;
     count = js_read(buffer, (double)cs.position, length);
     if (count < 0) {
@@ -78,6 +91,7 @@ static int io_read(void *opaque, uint8_t *buffer, int length)
         return AVERROR(EIO);
     }
     cs.position += count;
+    cs.budget -= count;
     return count ? count : AVERROR_EOF;
 }
 
@@ -174,8 +188,8 @@ static int open_video(void)
         return AVERROR(ENOMEM);
 
     /* Probing separately tells an unknown container from a damaged one */
-    if (av_probe_input_buffer2(cs.io, &input, NULL, NULL, 0, 0) < 0)
-        return AVERROR_DEMUXER_NOT_FOUND;
+    if ((ret = av_probe_input_buffer2(cs.io, &input, NULL, NULL, 0, 0)) < 0)
+        return ret == AVERROR(ENOMEM) ? ret : AVERROR_DEMUXER_NOT_FOUND;
     cs.is_avi = !strcmp(input->name, "avi");
     cs.format->pb = cs.io;
     if ((ret = avformat_open_input(&cs.format, NULL, input, NULL)) < 0)
@@ -225,6 +239,7 @@ EMSCRIPTEN_KEEPALIVE int cs_open(double size)
     clear_read_error();
     av_log_set_level(AV_LOG_QUIET);
     cs.size = (int64_t)size;
+    cs.budget = INT64_MAX;
     ret = open_video();
     if (ret >= 0 && !cs.read_failed)
         return 0;
@@ -291,31 +306,42 @@ EMSCRIPTEN_KEEPALIVE const char *cs_info(void)
     return json;
 }
 
-/* Decodes one frame into cs.next. Gives up once packets lie beyond `limit`. */
+/* Decodes one frame into cs.next. Gives up once packets lie beyond `limit` or too much was read without a frame. */
 static int next_frame(int64_t limit)
 {
-    for (int errors = 0; errors < MAX_ERRORS;) {
+    int64_t bytes = 0;
+
+    cs.budget = MAX_GAP;
+    for (int tries = 0; tries < MAX_TRIES && bytes < MAX_PACKETS;) {
         int ret = avcodec_receive_frame(cs.decoder, cs.next);
-        if (ret >= 0 || ret == AVERROR_EOF)
+        if (ret >= 0 || ret == AVERROR_EOF || ret == AVERROR(ENOMEM))
             return ret;
         if (cs.draining) {
-            errors++;
+            tries++;
             continue;
         }
 
-        /* Bad packets are skipped */
+        /* Bad packets and read errors are skipped */
         ret = av_read_frame(cs.format, cs.packet);
-        if (cs.read_failed)
+        if (cs.read_failed) {
+            av_packet_unref(cs.packet);
             return AVERROR(EIO);
+        }
         if (ret == AVERROR_EOF) {
             avcodec_send_packet(cs.decoder, NULL);
             cs.draining = 1;
         } else if (ret < 0) {
-            errors++;
+            tries++;
         } else if (cs.packet->stream_index == cs.stream->index) {
-            if (cs.packet->dts != AV_NOPTS_VALUE && cs.packet->dts > limit)
-                return AVERROR_INVALIDDATA;
-            avcodec_send_packet(cs.decoder, cs.packet);
+            int beyond = cs.packet->dts != AV_NOPTS_VALUE && cs.packet->dts > limit;
+            tries++;
+            bytes += cs.packet->size;
+            cs.budget = MAX_GAP;
+            ret = beyond ? AVERROR_EOF : avcodec_send_packet(cs.decoder, cs.packet);
+            if (beyond || ret == AVERROR(ENOMEM)) {
+                av_packet_unref(cs.packet);
+                return ret;
+            }
         }
         av_packet_unref(cs.packet);
     }
@@ -326,7 +352,11 @@ static int seek(double seconds)
 {
     /* Seeks go by decoding time, which begins before the first frame is shown, so aim well before the start */
     int64_t ticks = to_ticks(seconds > 0 ? seconds : -10);
-    int ret = av_seek_frame(cs.format, cs.stream->index, ticks, AVSEEK_FLAG_BACKWARD);
+    int ret;
+
+    /* Without an index some demuxers have to read up to the target */
+    cs.budget = INT64_MAX;
+    ret = av_seek_frame(cs.format, cs.stream->index, ticks, AVSEEK_FLAG_BACKWARD);
 
     /* Some demuxers find nothing before the first index entry */
     if (ret < 0 && seconds <= 0)
@@ -342,7 +372,8 @@ static int seek(double seconds)
 
 /*
  * Decodes from the current position to the first frame at or after `target` and leaves it, or the last one before the
- * end of the file, in cs.frame. Returns 0 if there is none or if the seek to `position` landed too late.
+ * end of the file, in cs.frame. Returns 1 if there is one, 0 if there is none or if the seek to `position` landed too
+ * late, or AVERROR(EIO) or AVERROR(ENOMEM).
  */
 static int decode_to(int64_t target, int64_t position, int from_start)
 {
@@ -368,13 +399,15 @@ static int decode_to(int64_t target, int64_t position, int from_start)
         if (ts >= target)
             return 1;
     }
-    return found && ret != AVERROR(EIO);
+    return ret == AVERROR_EOF ? found : ret;
 }
 
 static uint8_t *to_rgba(int width, int height)
 {
     const AVFrame *frame = cs.frame;
-    int space = frame->colorspace, *inverse, *table, full_range, target_range, brightness, contrast, saturation;
+    const char *format = av_get_pix_fmt_name(frame->format);
+    int space = frame->colorspace, *inverse, *table;
+    int full_range, ignored, target_range, brightness, contrast, saturation;
     uint8_t *planes[4] = { NULL };
     int strides[4] = { width * 4 };
 
@@ -388,10 +421,12 @@ static uint8_t *to_rgba(int width, int height)
     /* Untagged video: the usual guess, HD is BT.709 */
     if (space == AVCOL_SPC_UNSPECIFIED)
         space = frame->height >= 720 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
-    if (sws_getColorspaceDetails(cs.scaler, &inverse, &full_range, &table, &target_range, &brightness, &contrast,
+    /* From the frame, not from the cached scaler, which still has the range of the frame before */
+    full_range = frame->color_range == AVCOL_RANGE_JPEG || !strncmp(format, "yuvj", 4) ||
+                 (frame->color_range == AVCOL_RANGE_UNSPECIFIED && !strncmp(format, "gray", 4));
+    if (sws_getColorspaceDetails(cs.scaler, &inverse, &ignored, &table, &target_range, &brightness, &contrast,
                                  &saturation) >= 0)
-        sws_setColorspaceDetails(cs.scaler, sws_getCoefficients(space),
-                                 full_range || frame->color_range == AVCOL_RANGE_JPEG, table, target_range, brightness,
+        sws_setColorspaceDetails(cs.scaler, sws_getCoefficients(space), full_range, table, target_range, brightness,
                                  contrast, saturation);
 
     planes[0] = cs.rgba;
@@ -404,7 +439,8 @@ static uint8_t *to_rgba(int width, int height)
 /*
  * Returns the frame at `seconds` after the start of the video as RGBA, scaled to exactly width x height and not
  * rotated. Times past the end give the last frame. The pointer is valid until the next cs_frame, cs_open or cs_close.
- * Returns 0 if there is no frame; Module.readError tells whether Module.read threw.
+ * Returns 0 if there is no frame and also if memory runs out, e.g. for a huge frame; the two cannot be told apart.
+ * Module.readError tells whether Module.read threw.
  */
 EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
 {
@@ -417,11 +453,15 @@ EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
     /* Without a usable index a seek can land after the target: start 1, 4, 16... seconds earlier */
     for (double back = 0;; back = back ? back * 4 : 1) {
         double from = seconds - back;
-        int landed = seek(from) >= 0;
+        int ret = seek(from);
 
-        if (!cs.read_failed && landed && decode_to(to_ticks(seconds), to_ticks(FFMAX(from, 0)), from <= 0))
-            return to_rgba(width, height);
-        if (cs.read_failed || from <= 0)
+        if (!cs.read_failed && ret >= 0)
+            ret = decode_to(to_ticks(seconds), to_ticks(FFMAX(from, 0)), from <= 0);
+        else if (ret != AVERROR(ENOMEM))
+            ret = 0;
+        if (cs.read_failed || ret < 0 || (ret == 0 && from <= 0))
             return NULL;
+        if (ret > 0)
+            return to_rgba(width, height);
     }
 }

@@ -53,6 +53,24 @@ function indexOf(data: Uint8Array, bytes: number[]) {
     return at;
 }
 
+/** Reads `file` as if `count` zeros followed its first `at` bytes */
+const withZeros = (file: Uint8Array<ArrayBuffer>, at: number, count: number) => (offset: number, length: number) => {
+    if (offset < at) return file.subarray(offset, Math.min(at, offset + length));
+    if (offset < at + count) return new Uint8Array(Math.min(length, at + count - offset));
+    return file.subarray(offset - count, offset - count + length);
+};
+
+/** Installs `next` as the read callback and returns a counter of the bytes read */
+function countBytes(next: typeof read) {
+    let bytes = 0;
+    read = (offset, length) => {
+        const part = next(offset, length);
+        bytes += part.length;
+        return part;
+    };
+    return () => bytes;
+}
+
 const videos = [
     'mpeg4.avi',
     'wmv2.wmv',
@@ -118,6 +136,18 @@ describe('frames', () => {
             expect(second(video.frame(t, 320, 180), 320, 180)).toBe(t);
             expect(second(video.frame(t - 0.04, 320, 180), 320, 180)).toBe(t - 1);
         }
+    });
+
+    test('a full-range part does not change the colors of the rest', () => {
+        const pixel = (rgba: Uint8Array) => rgba[(90 * 320 + 240) * 4]!;
+        const plain = open('vp9.webm').frame(7.5, 320, 180);
+        const data = fixture('vp9.webm');
+        // Sets the range bit of the first keyframe, behind the VP9 sync code; the next keyframe follows after 5 s
+        data[indexOf(data, [0x49, 0x83, 0x42]) + 3]! |= 0x10;
+        const video = open(data);
+        // Luma 56: 56 in full range, 47 in limited range
+        expect(pixel(video.frame(2.5, 320, 180))).toBeGreaterThan(52);
+        expect(pixel(video.frame(7.5, 320, 180))).toBe(pixel(plain));
     });
 
     test('black start', () => {
@@ -215,6 +245,85 @@ describe('damaged files', () => {
         // Inside the hole: the nearest frame that decodes, whatever it shows
         video.frame(5, 320, 180);
     });
+
+    test('a timestamp gap with large packets does not leak', () => {
+        // flv1.flv, but from frame 200 on 40 s later and padded by 200 KB per frame
+        const data = Buffer.from(fixture('flv1.flv'));
+        const parts: Uint8Array[] = [data.subarray(0, 13)];
+        let frames = 0;
+        for (let at = 13; at + 11 <= data.length;) {
+            const size = data.readUIntBE(at + 1, 3);
+            const header = Buffer.from(data.subarray(at, at + 11));
+            const late = header[0] === 9 && frames++ >= 200;
+            const padding = late ? 200_000 : 0;
+            header.writeUIntBE(size + padding, 1, 3);
+            if (late) header.writeUIntBE(header.readUIntBE(4, 3) + 40_000, 4, 3);
+            const end = Buffer.alloc(4);
+            end.writeUInt32BE(11 + size + padding);
+            parts.push(header, data.subarray(at + 11, at + 11 + size), new Uint8Array(padding), end);
+            at += 15 + size;
+        }
+        const video = open(new Uint8Array(Buffer.concat(parts)));
+        const frame = () => expect(second(video.frame(8, 320, 180), 320, 180)).toBe(7);
+        for (let i = 0; i < 10; i++) frame();
+        const settled = core.HEAPU8.length;
+        // One lost packet per call would be 60 MB
+        for (let i = 0; i < 300; i++) frame();
+        expect(core.HEAPU8.length).toBe(settled);
+    });
+
+    test('gives up on a video in which nothing decodes', () => {
+        const [packets, size] = [10_000, 4000];
+        const u32 = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer);
+        const chunk = (id: string, ...content: Uint8Array[]) => {
+            const body = Buffer.concat(content);
+            return Buffer.concat([Buffer.from(id), u32(body.length), body]);
+        };
+        const list = (id: string, ...content: Uint8Array[]) => chunk('LIST', Buffer.from(id), ...content);
+        const garbage = chunk('00dc', new Uint8Array(size).fill(0xff));
+        const file = chunk(
+            'RIFF',
+            Buffer.from('AVI '),
+            list(
+                'hdrl',
+                chunk('avih', u32(40000, 0, 0, 0x10, packets, 0, 1, size, 320, 180, 0, 0, 0, 0)),
+                list(
+                    'strl',
+                    chunk('strh', Buffer.from('vidsH264'), u32(0, 0, 0, 1, 25, 0, packets, size, 0xffffffff, 0, 0, 0)),
+                    chunk('strf', u32(40, 320, 180, 0x180001), Buffer.from('H264'), u32(172800, 0, 0, 0, 0))
+                )
+            ),
+            list('movi', ...Array.from({ length: packets }, () => garbage)),
+            chunk(
+                'idx1',
+                ...Array.from({ length: packets }, (_, i) =>
+                    Buffer.concat([Buffer.from('00dc'), u32(16, 4 + i * (size + 8), size)])
+                )
+            )
+        );
+        openCode(new Uint8Array(file));
+        const bytes = countBytes(readSource);
+        // From the start there is a single attempt: 3000 packets of 4 KB
+        expect(core._cs_frame(0, 320, 180)).toBe(0);
+        expect(core.readError).toBeNull();
+        expect(bytes()).toBeLessThan(13_000_000);
+    });
+
+    test('gives up on garbage without any packets', () => {
+        // mpeg4.avi with 1 GB of zeros between the last frame and the index
+        const file = fixture('mpeg4.avi');
+        const zeros = 1024 ** 3;
+        const view = new DataView(file.buffer);
+        const index = indexOf(file, [...Buffer.from('idx1')]);
+        for (const at of [4, indexOf(file, [...Buffer.from('movi')]) - 4]) {
+            view.setUint32(at, view.getUint32(at, true) + zeros, true);
+        }
+        const bytes = countBytes(withZeros(file, index, zeros));
+        const video = open(file, file.length + zeros);
+        const before = bytes();
+        expect(second(video.frame(99, 320, 180), 320, 180)).toBe(9);
+        expect(bytes() - before).toBeLessThan(70_000_000);
+    }, 30_000);
 });
 
 describe('reading', () => {
@@ -240,6 +349,14 @@ describe('reading', () => {
         expect(core.readError).toBeNull();
     });
 
+    test.each([null, undefined])('a callback that throws %s still counts as an error', (nothing) => {
+        read = () => {
+            throw nothing;
+        };
+        expect(openCode('mpeg4.avi')).toBe(EIO);
+        expect(core.readError).toBeInstanceOf(Error);
+    });
+
     test('short reads are fine', () => {
         read = (offset, length) => readSource(offset, Math.min(length, 1000));
         expect(second(open('h264.mp4').frame(7.5, 320, 180), 320, 180)).toBe(7);
@@ -254,27 +371,11 @@ describe('reading', () => {
         new DataView(header.buffer).setUint32(0, 1);
         header.set(Buffer.from('free'), 4);
         new DataView(header.buffer).setBigUint64(8, BigInt(hole));
-        let bytes = 0;
-        read = (offset, length) => {
-            const part = new Uint8Array(Math.min(length, data.length + hole - offset));
-            const copy = (from: Uint8Array, start: number) => {
-                const skip = Math.max(0, offset - start);
-                if (skip < from.length && start - offset < part.length) {
-                    part.set(
-                        from.subarray(skip, skip + part.length - Math.max(0, start - offset)),
-                        Math.max(0, start - offset)
-                    );
-                }
-            };
-            copy(data.subarray(0, moov), 0);
-            copy(header, moov);
-            copy(data.subarray(moov), moov + hole);
-            bytes += part.length;
-            return part;
-        };
-        const video = open(data, data.length + hole);
+        const file = new Uint8Array([...data.subarray(0, moov), ...header, ...data.subarray(moov)]);
+        const bytes = countBytes(withZeros(file, moov + header.length, hole - header.length));
+        const video = open(file, data.length + hole);
         expect(second(video.frame(7.5, 320, 180), 320, 180)).toBe(7);
-        expect(bytes).toBeLessThan(20_000_000);
+        expect(bytes()).toBeLessThan(20_000_000);
     });
 });
 
