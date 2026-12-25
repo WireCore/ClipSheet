@@ -19,7 +19,9 @@ function csp(): Plugin {
             if (dev) return html.replace(cspTag, '');
             if (cspTag.test(html)) return html;
             const tag = cspTag.exec(readFileSync('index.html', 'utf8'))![0];
-            return html.replace('<head>', `<head>${tag}`);
+            const secured = html.replace('<head>', `<head>${tag}`);
+            if (secured === html) throw new Error('No <head> tag to put the Content-Security-Policy in');
+            return secured;
         },
     };
 }
@@ -39,8 +41,17 @@ export default defineConfig(({ mode }) => ({
     build: {
         // Inlined fonts would be data: URLs, which the CSP blocks
         assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? false : undefined),
-        ...(mode === 'e2e' && { outDir: 'dist-e2e', rollupOptions: { input: ['index.html', ...testPages()] } }),
+        outDir: mode === 'e2e' ? 'dist-e2e' : 'dist',
+        rolldownOptions: {
+            input: ['index.html', ...(mode === 'e2e' ? testPages() : [])],
+            // Mediabunny and the FFmpeg core have branches for Node.js, which never run in the browser
+            onLog: (level, log, handle) => {
+                if (!/"node:|__vite-browser-external/.test(log.message)) handle(level, log);
+            },
+        },
     },
+    // Only ES modules have import.meta.url, by which the worker, whose own URL is blob:, finds its WASM file
+    worker: { format: 'es' },
     test: {
         environment: 'node',
         include: ['tests/unit/**/*.test.ts'],

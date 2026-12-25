@@ -9,6 +9,7 @@ test('loads without CSP violations or foreign requests', async ({ page, baseURL 
     page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
     });
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('./');
     await expect(page.getByRole('heading', { name: 'ClipSheet' })).toBeVisible();
     expect(foreign).toEqual([]);
