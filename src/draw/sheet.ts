@@ -94,6 +94,7 @@ function flow(ctx: Ctx, spans: Span[], maxWidth: number, lineHeight = LINE_HEIGH
 }
 
 function join(a: Block, b: Block, x: number, y: number): Block {
+    if (!b.h) return a;
     const moved = b.pieces.map((piece) => ({ ...piece, x: piece.x + x, y: piece.y + y }));
     return { w: Math.max(a.w, x + b.w), h: Math.max(a.h, y + b.h), pieces: [...a.pieces, ...moved] };
 }

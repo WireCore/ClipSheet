@@ -134,6 +134,9 @@ test('the header has at least its minimum height, and padding on top of it', asy
     expect(await height({ headerMinHeight: 60, headerPadding: 10 })).toBe(80);
     expect(await height({}, { name: '', meta: [] })).toBe(0);
     expect(await height({ meta: { ...DEFAULTS.meta, name: false } })).toBeLessThan(21);
+    // Only the name: one line of 15 px, without a gap to anything below
+    expect(await height({}, { meta: [] })).toBe(21);
+    expect(await height({}, { name: LONG, meta: [] })).toBe(3 * 21);
 });
 
 test('frames are cropped around their centre', async ({ page }) => {

@@ -362,18 +362,29 @@ test('takes dropped videos everywhere and refuses other files', async ({ page })
     await expect(video(page, 'b.mp4')).toBeVisible();
 });
 
-test('leaves dragged text to the browser', async ({ page }) => {
-    const prevented = await page.evaluate(() =>
-        ['dragover', 'drop'].map((type) => {
-            const dataTransfer = new DataTransfer();
-            dataTransfer.setData('text/plain', 'Urlaub');
-            const event = new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true });
-            document.querySelector('main')!.dispatchEvent(event);
-            return event.defaultPrevented;
-        })
-    );
-    expect(prevented).toEqual([false, false]);
+test('dropped links and text only go into text fields', async ({ page }) => {
+    await open(page, 'vp9.webm');
+    const drag = (selector: string, type = 'text/uri-list') =>
+        page
+            .locator(selector)
+            .first()
+            .evaluate((element, format) => {
+                return ['dragover', 'drop'].map((name) => {
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.setData(format, 'https://example.com/');
+                    const event = new DragEvent(name, { dataTransfer, bubbles: true, cancelable: true });
+                    element.dispatchEvent(event);
+                    return event.defaultPrevented;
+                });
+            }, type);
+    // Otherwise the browser would open the link, and the list would be lost
+    expect(await drag('main')).toEqual([true, true]);
+    expect(await drag('main', 'text/plain')).toEqual([true, true]);
+    expect(await drag('nav input[type=checkbox]')).toEqual([true, true]);
+    expect(await drag('nav input[type=search]')).toEqual([false, false]);
+    expect(await drag('nav input[type=search]', 'text/plain')).toEqual([false, false]);
     await expect(page.getByText('Darin sind keine Videos')).toBeHidden();
+    await expect(video(page, 'vp9.webm')).toBeVisible();
 });
 
 test('changes language and mode', async ({ page }) => {

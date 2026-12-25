@@ -13,15 +13,21 @@ const { list, take } = useVideos();
 
 watch(() => list.value.length > 0, focusHeading);
 
-// On the whole window: anywhere else the browser would leave the page and open the dropped video
+// On the whole window: the browser would leave the page and open a dropped video or link, and the list would be lost
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
+/** Text and links, which can only be dropped into text fields */
+const intoField = ({ target }: DragEvent) => target instanceof Element && target.matches(':read-write');
 const allow = (event: DragEvent) => {
-    if (hasFiles(event)) event.preventDefault();
+    if (!hasFiles(event)) {
+        if (intoField(event)) return;
+        event.dataTransfer!.dropEffect = 'none';
+    }
+    event.preventDefault();
 };
 const drop = (event: DragEvent) => {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event) && intoField(event)) return;
     event.preventDefault();
-    void take(fromDrop(event));
+    if (hasFiles(event)) void take(fromDrop(event));
 };
 onMounted(() => {
     window.addEventListener('dragover', allow);
