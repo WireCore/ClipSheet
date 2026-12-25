@@ -64,6 +64,10 @@ static struct {
     unsigned rgba_size;
     int64_t start; /* timestamp of the first frame, in stream time base */
     double duration;
+    int64_t indexed;  /* AVI: last timestamp in the index of the file itself, see scan */
+    int resumable;    /* cs.frame is the last frame that the decoder gave, and nothing was lost since */
+    int64_t shown;    /* if so, its timestamp */
+    int64_t sent;     /* and the dts of the last packet sent */
 } cs;
 
 static int frame_error; /* see cs_error */
@@ -197,6 +201,22 @@ static int open_video(void)
     cs.format->pb = cs.io;
     if ((ret = avformat_open_input(&cs.format, NULL, input, NULL)) < 0)
         return ret;
+    if (cs.is_avi) {
+        AVStream *stream;
+        int count;
+        /*
+         * An AVI seek starts at the nearest known packet of all tracks. In a file without an index only this first look
+         * would note audio packets, and every seek would start at the beginning of the file.
+         */
+        for (unsigned i = 0; i < cs.format->nb_streams; i++)
+            if (cs.format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO)
+                cs.format->streams[i]->discard = AVDISCARD_ALL;
+        cs.indexed = INT64_MIN;
+        ret = av_find_best_stream(cs.format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+        stream = ret < 0 ? NULL : cs.format->streams[ret];
+        if (stream && (count = avformat_index_get_entries_count(stream)) > 0)
+            cs.indexed = avformat_index_get_entry(stream, count - 1)->timestamp;
+    }
     if ((ret = avformat_find_stream_info(cs.format, NULL)) < 0)
         return ret;
 
@@ -340,6 +360,7 @@ static int next_frame(int64_t limit)
             tries++;
             bytes += cs.packet->size;
             cs.budget = MAX_GAP;
+            cs.sent = cs.packet->dts;
             ret = beyond ? AVERROR_EOF : avcodec_send_packet(cs.decoder, cs.packet);
             if (beyond || ret == AVERROR(ENOMEM)) {
                 av_packet_unref(cs.packet);
@@ -349,6 +370,47 @@ static int next_frame(int64_t limit)
         av_packet_unref(cs.packet);
     }
     return AVERROR_EOF;
+}
+
+/*
+ * FFmpeg notes the position of every AVI packet that it reads, but a seek past the last one ends there, and everything
+ * from there on would have to be decoded. So this reads on up to `target` without decoding: once per file in total.
+ * Returns 1 if the position in the file has changed.
+ */
+static int scan(int64_t target)
+{
+    int count = avformat_index_get_entries_count(cs.stream);
+    const AVIndexEntry *last = count > 0 ? avformat_index_get_entry(cs.stream, count - 1) : NULL;
+
+    if (cs.duration > 0)
+        target = FFMIN(target, to_ticks(cs.duration) - 1);
+    if (!cs.is_avi || !last || last->timestamp >= target)
+        return 0;
+    cs.budget = MAX_GAP;
+    if (av_seek_frame(cs.format, cs.stream->index, last->timestamp, AVSEEK_FLAG_ANY) < 0)
+        return 1;
+    while (av_read_frame(cs.format, cs.packet) >= 0) {
+        int is_video = cs.packet->stream_index == cs.stream->index;
+        int64_t dts = cs.packet->dts;
+        av_packet_unref(cs.packet);
+        if (is_video && dts >= target)
+            break;
+        if (is_video)
+            cs.budget = MAX_GAP;
+    }
+    return 1;
+}
+
+/* Whether decoding on from the last frame gets to `target` at least as fast as a seek, which needs a keyframe */
+static int can_resume(int64_t target)
+{
+    int count = avformat_index_get_entries_count(cs.stream);
+    int key = av_index_search_timestamp(cs.stream, target, AVSEEK_FLAG_BACKWARD);
+
+    /* Behind the last entry there may be keyframes that are not known yet */
+    return cs.resumable && target > cs.shown && key >= 0 &&
+           avformat_index_get_entry(cs.stream, count - 1)->timestamp >= target &&
+           avformat_index_get_entry(cs.stream, key)->timestamp <= cs.shown;
 }
 
 static int seek(double seconds)
@@ -375,13 +437,14 @@ static int seek(double seconds)
 
 /*
  * Decodes from the current position to the first frame at or after `target` and leaves it, or the last one before the
- * end of the file, in cs.frame. Returns 1 if there is one, 0 if there is none or if the seek to `position` landed too
- * late, or AVERROR(EIO) or AVERROR(ENOMEM).
+ * end of the file, in cs.frame. With `resume`, cs.frame is already the frame at `position`.
+ * Returns 1 if there is one, 0 if there is none or if the seek to `position` landed too late, or
+ * AVERROR(EIO) or AVERROR(ENOMEM).
  */
-static int decode_to(int64_t target, int64_t position, int from_start)
+static int decode_to(int64_t target, int64_t position, int from_start, int resume)
 {
-    int64_t second = to_ticks(1) - cs.start, ts = position, previous = 0;
-    int found = 0, ret;
+    int64_t second = to_ticks(1) - cs.start, ts = position, previous = position;
+    int found = resume, ret;
 
     while ((ret = next_frame(from_start && !found ? INT64_MAX : target + SEARCH_AHEAD * second)) >= 0) {
         /* AVI only counts packets. pkt_dts is that of the last packet sent, which is ahead by the decoder's delay. */
@@ -393,14 +456,21 @@ static int decode_to(int64_t target, int64_t position, int from_start)
             ts += cs.next->duration;
         if (!found && ts > target && !from_start)
             return 0;
+        /* Without an index all AVI packets but those of MPEG-4 count as keyframes. The picture would be broken. */
+        if (!found && !from_start && cs.is_avi && ts > cs.indexed &&
+            (cs.next->pict_type == AV_PICTURE_TYPE_P || cs.next->pict_type == AV_PICTURE_TYPE_B))
+            continue;
         /* Damaged part: the frame before the gap can be closer than the one after it */
         if (found && ts - target > second && target - previous < ts - target)
             return 1;
         FFSWAP(AVFrame *, cs.frame, cs.next);
         found = 1;
         previous = ts;
-        if (ts >= target)
+        if (ts >= target) {
+            cs.resumable = 1;
+            cs.shown = ts;
             return 1;
+        }
     }
     return ret == AVERROR_EOF ? found : ret;
 }
@@ -445,24 +515,46 @@ static uint8_t *to_rgba(int width, int height)
 /*
  * Returns the frame at `seconds` after the start of the video as RGBA, scaled to exactly width x height and not
  * rotated. Times past the end give the last frame. The pointer is valid until the next cs_frame, cs_open or cs_close.
+ * Times in ascending order are the fastest: without an index, a file is then read about once in total.
  * Returns 0 if there is no frame. Module.readError tells whether Module.read threw, cs_error whether memory ran out.
  */
 EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
 {
+    int64_t target;
+    int moved, resume, ret = 0;
+
     clear_read_error();
     frame_error = 0;
     if (!cs.decoder || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE)
         return NULL;
     /* NaN becomes 0; the upper bound keeps the ticks within 64 bits */
     seconds = seconds > 0 ? FFMIN(seconds, 1e8) : 0;
+    target = to_ticks(seconds);
+
+    moved = scan(target);
+    resume = !cs.read_failed && can_resume(target);
+    cs.resumable = 0;
+    if (resume) {
+        /* A scan leaves the decoder alone: go back to the packet that it needs next */
+        if (moved)
+            ret = av_seek_frame(cs.format, cs.stream->index, cs.sent + 1, AVSEEK_FLAG_ANY);
+        if (ret >= 0)
+            ret = decode_to(target, cs.shown, 0, 1);
+        if (ret == AVERROR(ENOMEM))
+            frame_error = ret;
+        if (ret > 0)
+            return to_rgba(width, height);
+    }
+    if (cs.read_failed || frame_error)
+        return NULL;
 
     /* Without a usable index a seek can land after the target: start 1, 4, 16... seconds earlier */
     for (double back = 0;; back = back ? back * 4 : 1) {
         double from = seconds - back;
-        int ret = seek(from);
+        ret = seek(from);
 
         if (!cs.read_failed && ret >= 0)
-            ret = decode_to(to_ticks(seconds), to_ticks(FFMAX(from, 0)), from <= 0);
+            ret = decode_to(target, to_ticks(FFMAX(from, 0)), from <= 0, 0);
         else if (ret != AVERROR(ENOMEM))
             ret = 0;
         if (ret == AVERROR(ENOMEM))

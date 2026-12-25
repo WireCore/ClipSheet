@@ -212,6 +212,113 @@ describe('info', () => {
     });
 });
 
+/** An AVI of 80 s without any index and without stated lengths, like a recording that was cut off */
+function unindexed(codec: 'mpeg4' | 'flv1') {
+    const chunks: Buffer[] = [];
+    let header: Buffer;
+    if (codec === 'mpeg4') {
+        const data = Buffer.from(fixture('mpeg4.avi'));
+        const movi = data.indexOf('movi');
+        header = data.subarray(12, movi - 8);
+        header.fill(0, header.indexOf('avih') + 24, header.indexOf('avih') + 28);
+        for (let at = -1; (at = header.indexOf('strh', at + 1)) >= 0;) header.fill(0, at + 40, at + 44);
+        for (let at = movi + 4; data.toString('latin1', at, at + 4) !== 'idx1';) {
+            const size = data.readUInt32LE(at + 4);
+            // Padded, so that the size of the read buffer does not matter
+            const padding = data.toString('latin1', at, at + 4) === '00dc' && size ? 6000 : 0;
+            const content = data.subarray(at + 8, at + 8 + size + (size % 2));
+            chunks.push(chunk(data.toString('latin1', at, at + 4), content, new Uint8Array(padding)));
+            at += 8 + content.length;
+        }
+    } else {
+        const data = Buffer.from(fixture('flv1.flv'));
+        header = list(
+            'hdrl',
+            chunk('avih', u32(40000, 0, 0, 0, 0, 0, 1, 0, 320, 180, 0, 0, 0, 0)),
+            list(
+                'strl',
+                chunk('strh', Buffer.from('vidsFLV1'), u32(0, 0, 0, 1, 25, 0, 0, 0, 0xffffffff, 0, 0, 0)),
+                chunk('strf', u32(40, 320, 180, 0x180001), Buffer.from('FLV1'), u32(172800, 0, 0, 0, 0))
+            )
+        );
+        for (let at = 13; at + 11 <= data.length;) {
+            const size = data.readUIntBE(at + 1, 3);
+            const content = data.subarray(at + 12, at + 11 + size);
+            const padding = new Uint8Array(6000 + (content.length % 2));
+            if (data[at] === 9) chunks.push(chunk('00dc', content, padding));
+            at += 15 + size;
+        }
+    }
+    const frames = chunks.filter((part) => part.toString('latin1', 0, 4) === '00dc').length;
+    const movi = list('movi', ...Array.from({ length: 8 }, () => chunks).flat());
+    return { file: new Uint8Array(chunk('RIFF', Buffer.from('AVI '), header, movi)), loop: frames / 25 };
+}
+
+describe('order of the frames', () => {
+    test.each(['mpeg4', 'flv1'] as const)('%s without index is read once for ascending times', (codec) => {
+        const { file, loop } = unindexed(codec);
+        const video = open(file);
+        const bytes = countBytes(readSource);
+        const times = Array.from({ length: 10 }, (_, i) => i * 8 + 0.5);
+        const check = (t: number) => expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % loop));
+        times.forEach(check);
+        expect(bytes()).toBeLessThan(file.length * 1.5);
+        times.reverse().forEach(check);
+    });
+
+    test.each(['mpeg4', 'flv1'] as const)('%s without index gives the same frames in small steps', (codec) => {
+        const { file } = unindexed(codec);
+        // Closer than the keyframes, and behind the part that is read while opening
+        const times = Array.from({ length: 30 }, (_, i) => 60 + i * 0.2);
+        const expected = times.map((t) => Buffer.from(open(file).frame(t, 320, 180)));
+        const video = open(file);
+        times.forEach((t, i) => {
+            if (!expected[i]!.equals(video.frame(t, 320, 180))) throw new Error(`other frame at ${t}`);
+        });
+    });
+
+    test('a read error on the way to a frame far ahead does not stay', () => {
+        const { file, loop } = unindexed('mpeg4');
+        const video = open(file);
+        video.frame(45.5, 320, 180);
+        read = (offset, length) => {
+            if (offset > file.length * 0.7) throw new Error('disk gone');
+            return readSource(offset, length);
+        };
+        expect(() => video.frame(70.5, 320, 180)).toThrow('disk gone');
+        read = readSource;
+        for (const t of [45.7, 70.5]) expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % loop));
+    });
+
+    test.each([...videos, 'anamorphic.avi'])('%s gives the same frames in any order', (f) => {
+        const ascending = Array.from({ length: 34 }, (_, i) => i * 0.31);
+        const expected = new Map(
+            ascending.map((t) => {
+                const video = open(f);
+                return [t, Buffer.from(video.frame(t, 320, 180))];
+            })
+        );
+        const mixed = ascending.map((_, i) => ascending[(i * 13) % 34]!);
+        for (const times of [ascending, [...ascending].reverse(), mixed]) {
+            const video = open(f);
+            for (const t of times)
+                if (!expected.get(t)!.equals(video.frame(t, 320, 180))) throw new Error(`other frame at ${t}`);
+        }
+    });
+
+    test('decodes on where a seek would not get closer', () => {
+        // 10 s with a single keyframe: h264.mp4
+        const video = open('h264.mp4');
+        const times = Array.from({ length: 240 }, (_, i) => i / 25);
+        const started = performance.now();
+        for (const t of times) video.frame(t, 16, 9);
+        const once = performance.now() - started;
+        const again = performance.now();
+        for (const t of [...times].reverse().slice(0, 60)) video.frame(t, 16, 9);
+        expect(once).toBeLessThan(performance.now() - again);
+    });
+});
+
 describe('damaged files', () => {
     test('broken file reports an error', () => expect(() => open('broken.mp4')).toThrow());
 
