@@ -1,0 +1,3 @@
+# Checked against SHA256SUMS, so no line ending conversion
+src/engine/ffmpeg-core/* -text
+tests/fixtures/* -text

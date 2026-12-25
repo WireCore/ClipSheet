@@ -1,3 +1,5 @@
 .design/
 .superpowers/
 docs/superpowers/
+src/engine/ffmpeg-core/ffmpeg-core.mjs
+tests/fixtures/
