@@ -12,17 +12,22 @@ describe('clock', () => {
 });
 
 describe('bytes', () => {
+    // ICU separates number and unit with different kinds of spaces
+    const text = (n: number, locale: string) => bytes(n, locale).replace(/\s/g, ' ');
+
     it('uses decimal units and the locale', () => {
-        expect(bytes(2.8e9, 'de')).toBe('2,8 GB');
-        expect(bytes(96e6, 'de')).toBe('96 MB');
-        expect(bytes(5e6, 'en')).toBe('5.0 MB');
-        expect(bytes(410_000, 'en')).toBe('410 kB');
-        expect(bytes(500, 'en')).toBe('0.5 kB');
-        expect(bytes(1.5e12, 'en')).toBe('1,500 GB');
+        expect(text(2.8e9, 'de')).toBe('2,8 GB');
+        expect(text(96e6, 'de')).toBe('96 MB');
+        expect(text(5e6, 'en')).toBe('5.0 MB');
+        expect(text(410_000, 'en')).toBe('410 kB');
+        expect(text(500, 'en')).toBe('0.5 kB');
+        expect(text(1.5e12, 'en')).toBe('1,500 GB');
+        expect(text(2.8e9, 'fr')).toBe('2,8 Go');
+        expect(text(2.8e9, 'ru')).toBe('2,8 ГБ');
     });
 
     it('rounds up into the next unit', () => {
-        expect(bytes(999_700_000, 'en')).toBe('1.0 GB');
-        expect(bytes(9_960_000, 'en')).toBe('10 MB');
+        expect(text(999_700_000, 'en')).toBe('1.0 GB');
+        expect(text(9_960_000, 'en')).toBe('10 MB');
     });
 });

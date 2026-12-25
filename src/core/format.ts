@@ -8,7 +8,7 @@ export function clock(seconds: number): string {
 
 /** A file size in decimal units, with one decimal below 10 */
 export function bytes(n: number, locale: string): string {
-    const units = ['kB', 'MB', 'GB'];
+    const units = ['kilobyte', 'megabyte', 'gigabyte'];
     let value = n / 1000;
     let unit = 0;
     while (Math.round(value) >= 1000 && unit < units.length - 1) {
@@ -16,6 +16,11 @@ export function bytes(n: number, locale: string): string {
         unit++;
     }
     const digits = Math.round(value * 10) < 100 ? 1 : 0;
-    const format = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    return `${format.format(value)} ${units[unit]}`;
+    const format = new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: units[unit],
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+    });
+    return format.format(value);
 }

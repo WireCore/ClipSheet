@@ -56,6 +56,8 @@ export function layout(s: Settings, aspect: number, headerHeight: number): Layou
     const height = s.fixedSize ? s.fixedHeight : top + gridH + inset;
     const x = inset + Math.max(0, Math.floor((contentW - gridW) / 2));
     const y = top + Math.max(0, Math.floor((height - inset - top - gridH) / 2));
+    // A fixed size centres header and grid as one block; in a free size there is nothing to move
+    if (header) header.y += y - top;
     const cells = Array.from({ length: s.cols * s.rows }, (_, i) => ({
         x: x + (i % s.cols) * (w + gap),
         y: y + Math.floor(i / s.cols) * (h + gap),

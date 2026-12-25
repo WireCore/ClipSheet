@@ -53,12 +53,13 @@ describe('layout', () => {
         expect(l.cells[0]!.w).toBeLessThan(make({}).cells[0]!.w);
     });
 
-    it('keeps a fixed size and centres the grid in the space left', () => {
+    it('keeps a fixed size and centres header and grid as one block', () => {
         const fixed = { fixedSize: true, fixedWidth: 2480, fixedHeight: 3508 };
         const tall = make(fixed, 16 / 9, 40);
         expect(tall).toMatchObject({ width: 2480, height: 3508, tooLarge: false });
         check(tall, 42);
-        const above = tall.cells[0]!.y - (tall.header!.y + tall.header!.h + Math.round(12 * tall.scale));
+        expect(tall.cells[0]!.y).toBe(tall.header!.y + tall.header!.h + Math.round(12 * tall.scale));
+        const above = tall.header!.y - 42;
         const below = tall.height - 42 - (tall.cells[19]!.y + tall.cells[19]!.h);
         expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
 
