@@ -401,7 +401,7 @@
     "error.timeout.short": "Okunamıyor, çok uzun sürüyor",
     "error.timeout.skipped": "Atlandı, okuma çok uzun sürdü",
     "error.module.title": "ClipSheet’in bir bölümü yüklenmedi",
-    "error.module.text": "{name} dosyasını okumak için gereken bir uygulama bölümü eksik. Yeniden deneyin. Bu işe yaramazsa sayfayı yeniden yükleyin.",
+    "error.module.text": "Bu bölümün internetten bir kez yüklenmesi gerekir. Bağlantıyı kontrol edin ve yeniden deneyin. Bu işe yaramazsa sayfayı yeniden yükleyin.",
     "error.module.short": "Okunmadı, uygulamanın bir bölümü eksik",
     "error.module.skipped": "Atlandı, uygulamanın bir bölümü yüklenmedi",
     "error.formats": "ClipSheet kopya korumalı videoları ve bilinmeyen codec’leri okuyamaz. Okunabilen biçimler:",

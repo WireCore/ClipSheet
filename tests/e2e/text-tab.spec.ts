@@ -29,6 +29,8 @@ const test = base.extend({
             if (message.type() === 'error') errors.push(message.text());
         });
         await page.addInitScript(() => {
+            // Otherwise all fonts are loaded ahead, before a test can hold one back
+            Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
             window.painted = { preview: [], saved: [] };
             for (const [kind, { prototype }] of [
                 ['preview', CanvasRenderingContext2D],

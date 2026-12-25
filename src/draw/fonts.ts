@@ -25,6 +25,30 @@ export function nameStyle(s: Settings): FontStyle {
     return { ...value, family: value.family === 'mono' ? 'grotesk' : value.family, size: value.size + 4, weight: 600 };
 }
 
+/** Loads the font files that are not there yet. A rule is replaced, because its font is never loaded again if it failed. */
+export function fontFiles(): (() => Promise<void>)[] {
+    const rules = [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .filter((rule) => rule instanceof CSSFontFaceRule);
+    // The fonts of the rules, in the same order
+    const fonts = [...document.fonts];
+    return rules.map((rule, i) => async () => {
+        if (fonts[i]!.status === 'loaded') return;
+        const sheet = rule.parentStyleSheet!;
+        const value = (name: string) => rule.style.getPropertyValue(name);
+        const url = /url\("?([^")]+)/.exec(value('src'))![1]!;
+        const response = await fetch(new URL(url, sheet.href!));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const font = new FontFace(value('font-family').replace(/["']/g, ''), await response.arrayBuffer(), {
+            style: value('font-style'),
+            weight: value('font-weight'),
+            unicodeRange: value('unicode-range'),
+        });
+        document.fonts.add(await font.load());
+        sheet.deleteRule([...sheet.cssRules].indexOf(rule));
+    });
+}
+
 const PATIENCE = 3000;
 /** Fonts that took longer; nothing waits for them again until they are there */
 const slow = new Set<FontKey>();

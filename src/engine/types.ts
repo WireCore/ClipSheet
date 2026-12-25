@@ -79,11 +79,18 @@ export interface Reader {
 
 export type Request = { type: 'probe'; file: File } | { type: 'frames'; file: File; request: FrameRequest };
 /** Each request and each `next` is answered by exactly one `value`, `done` or `error` */
-export type ToWorker = Request | { type: 'next' } | { type: 'cancel' };
+export type ToWorker =
+    | Request
+    | { type: 'next' }
+    | { type: 'cancel' }
+    /** The FFmpeg core or its address, before everything else and without an answer */
+    | { type: 'wasm'; wasm: WebAssembly.Module | string };
 export type FromWorker =
     | { type: 'started' }
     | { type: 'progress' }
     | { type: 'module'; state: 'loading' | 'ready' }
+    /** The compiled FFmpeg core, for the next worker */
+    | { type: 'wasm'; wasm: WebAssembly.Module }
     | { type: 'value'; value: VideoInfo | Frame }
     | { type: 'done' }
     | { type: 'error'; code: ReadErrorCode; message: string };

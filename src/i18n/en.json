@@ -401,7 +401,7 @@
     "error.timeout.short": "Not readable, took too long",
     "error.timeout.skipped": "Skipped, reading took too long",
     "error.module.title": "A part of ClipSheet did not load",
-    "error.module.text": "A part of the app that is needed to read {name} is missing. Try again. If that does not help, reload the page.",
+    "error.module.text": "This part has to be loaded from the internet once. Check the connection and try again. If that does not help, reload the page.",
     "error.module.short": "Not read, part of the app missing",
     "error.module.skipped": "Skipped, a part of the app did not load",
     "error.formats": "ClipSheet cannot read copy-protected videos or unknown codecs. Readable formats:",

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Alert, Button } from '@wirecore/wirelayer-vue';
-import { ref } from 'vue';
+import { onUnmounted, ref } from 'vue';
 import noticesUrl from '../../../THIRD_PARTY_NOTICES.md?url';
+import { keep } from '../../core/kept';
 import { parseNotices, type Notice } from '../../core/notices';
 import { t } from '../../i18n';
 import ExternalLink from './ExternalLink.vue';
@@ -26,13 +27,16 @@ const parts = [
 /** null until they are loaded */
 const texts = ref<Notice[] | null>(null);
 const failed = ref(false);
+/** The same file, which is on the server only until the next version */
+const file = ref(noticesUrl);
+onUnmounted(() => URL.revokeObjectURL(file.value));
 
 async function load() {
     failed.value = false;
     try {
-        const response = await fetch(noticesUrl);
-        if (!response.ok) throw new Error(String(response.status));
-        texts.value = parseNotices(await response.text());
+        const notices = await keep(noticesUrl);
+        texts.value = parseNotices(await notices.text());
+        file.value = URL.createObjectURL(notices);
     } catch {
         failed.value = true;
     }
@@ -108,7 +112,7 @@ void load();
                 </details>
             </div>
             <a
-                :href="noticesUrl"
+                :href="file"
                 download="THIRD_PARTY_NOTICES.md"
                 class="mt-1 self-start rounded-sm text-fg underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
             >

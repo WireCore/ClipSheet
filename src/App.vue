@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { LocaleProvider } from '@wirecore/wirelayer-vue';
+import { Alert, Button, LocaleProvider } from '@wirecore/wirelayer-vue';
 import { nextTick, onMounted, onUnmounted, watch, watchEffect } from 'vue';
 import { route } from './core/route';
 import { fromDrop } from './files/intake';
-import { lang, t } from './i18n';
+import { lang, missing, setLang, t } from './i18n';
 import { useBatch } from './store/batch';
 import { useVideos } from './store/videos';
 import AppHeader from './ui/AppHeader.vue';
@@ -19,6 +19,15 @@ const { list, take } = useVideos();
 const { status } = useBatch();
 
 watch([() => list.value.length > 0, () => status.value === 'idle'], focusHeading);
+
+async function loadLanguage() {
+    await setLang(missing.value!);
+    if (!missing.value) void focusHeading();
+}
+function dismiss() {
+    missing.value = null;
+    void focusHeading();
+}
 
 const TITLES = { help: 'app.help', licenses: 'app.licences', privacy: 'app.privacy' };
 watchEffect(() => {
@@ -71,6 +80,18 @@ onUnmounted(() => {
     <LocaleProvider :locale="lang">
         <div class="flex min-h-dvh flex-col bg-bg font-sans text-sm leading-[1.4] text-fg">
             <AppHeader />
+            <Alert
+                v-if="missing"
+                status="warn"
+                :title="t('error.module.title')"
+                dismissible
+                :dismiss-label="t('module.dismiss')"
+                class="mx-auto my-4 w-full max-w-[820px]"
+                @dismiss="dismiss"
+            >
+                <p class="text-pretty">{{ t('error.module.text') }}</p>
+                <Button variant="outline" size="sm" class="mt-2" @click="loadLanguage">{{ t('error.retry') }}</Button>
+            </Alert>
             <!-- Only hidden while a page is open: a run goes on, and everything is as it was afterwards -->
             <div v-show="route === 'app'" class="contents">
                 <BatchView v-if="status !== 'idle'" />

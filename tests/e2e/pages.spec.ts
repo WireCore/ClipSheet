@@ -27,6 +27,11 @@ async function open(page: Page, ...names: string[]) {
     await chooser.setFiles(names.map((name) => `tests/fixtures/${name}`));
     await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(names.length);
 }
+/** Nothing is loaded ahead any more */
+async function saveData(page: Page) {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    await page.reload();
+}
 const warns = (page: Page) =>
     page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
 
@@ -160,7 +165,8 @@ test('videos dropped on a page show up in the app', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
-test('the license page loads all texts, only when it is opened', async ({ page }) => {
+test('the license page loads all texts, with data saving only when it is opened', async ({ page }) => {
+    await saveData(page);
     const loaded: string[] = [];
     page.on('request', (request) => loaded.push(request.url()));
     await link(page, 'Hilfe').click();
@@ -184,6 +190,7 @@ test('the license page loads all texts, only when it is opened', async ({ page }
 });
 
 test('the license texts can be asked for again', async ({ page }) => {
+    await saveData(page);
     // An answer with an error: a request that fails completely is reported in the console
     await page.evaluate(() => {
         const real = window.fetch;

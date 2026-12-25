@@ -36,10 +36,15 @@ const components: Record<Exclude<Lang, 'en'>, () => Promise<Translations>> = {
     'zh-CN': async () => (await import('./wirelayer-zh-CN')).zhCN,
 };
 
+/** Loads the files of all languages; the browser keeps them for as long as the page is open */
+export const languageFiles: (() => Promise<unknown>)[] = [...Object.values(files), ...Object.values(components)];
+
 const messages: Partial<Record<Lang, Messages>> = { en: english };
 
 /** Also the `locale` of WireLayer's LocaleProvider */
 export const lang = ref<Lang>('en');
+/** The language that was chosen but could not be loaded */
+export const missing = ref<Lang | null>(null);
 
 let requests = 0;
 
@@ -52,10 +57,11 @@ export async function setLang(wanted: Lang): Promise<void> {
             messages[next] = texts;
             registerLocale(next, wirelayer);
         } catch {
-            next = 'en';
+            next = lang.value;
         }
     }
     if (request !== requests) return;
+    missing.value = next === wanted ? null : wanted;
     lang.value = next;
     document.documentElement.lang = next;
     document.documentElement.dir = LANGS.find((l) => l.code === next)!.dir;

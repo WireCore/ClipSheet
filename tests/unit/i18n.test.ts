@@ -79,17 +79,20 @@ test('Arabic is written from right to left', async () => {
     expect(root).toEqual({ lang: 'en', dir: 'ltr' });
 });
 
-test('a language that cannot be loaded falls back to English', async () => {
+test('a language that cannot be loaded leaves the one before, first English', async () => {
     vi.resetModules();
     vi.doMock('../../src/i18n/ar.json', () => {
         throw new Error('offline');
     });
     const fresh = await import('../../src/i18n');
-    await fresh.setLang('de');
     await fresh.setLang('ar');
-    expect(fresh.lang.value).toBe('en');
     expect(root).toEqual({ lang: 'en', dir: 'ltr' });
     expect(fresh.t('app.lock')).toBe('Videos stay on this PC');
+    await fresh.setLang('de');
+    expect(fresh.missing.value).toBeNull();
+    await fresh.setLang('ar');
+    expect(fresh.missing.value).toBe('ar');
+    expect(root).toEqual({ lang: 'de', dir: 'ltr' });
     vi.doUnmock('../../src/i18n/ar.json');
 });
 

@@ -1,5 +1,5 @@
 import { isBlank } from './blank';
-import { openFfmpeg } from './ffmpeg';
+import { openFfmpeg, setWasm } from './ffmpeg';
 import { openMediabunny } from './mediabunny';
 import {
     ReadError,
@@ -114,6 +114,7 @@ let controller = new AbortController();
 let steps: AsyncGenerator<VideoInfo | Frame> | undefined;
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
+    if (data.type === 'wasm') return setWasm(data.wasm, (wasm) => post({ type: 'wasm', wasm }));
     if (data.type === 'cancel') {
         controller.abort();
         // A failure to close is no answer; whatever it broke shows with the next request

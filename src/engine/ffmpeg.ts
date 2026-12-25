@@ -26,9 +26,17 @@ function read(offset: number, length: number) {
     return new Uint8Array(new FileReaderSync().readAsArrayBuffer(current.slice(offset, offset + length)));
 }
 
+let wasm: WebAssembly.Module | string;
+let onCompiled: (wasm: WebAssembly.Module) => void;
+/** The compiled core, or its address and who wants to have it compiled */
+export function setWasm(given: typeof wasm, callback: typeof onCompiled) {
+    wasm = given;
+    onCompiled = callback;
+}
+
 /** Fetches the core here instead of in its own code, so that a slow download counts as progress */
-async function fetchCore(onProgress: () => void): Promise<FFmpegCore> {
-    const response = await fetch(new URL('./ffmpeg-core/ffmpeg-core.wasm', import.meta.url));
+async function compile(url: string, onProgress: () => void): Promise<WebAssembly.Module> {
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const chunks = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
         transform(chunk, controller) {
@@ -36,14 +44,19 @@ async function fetchCore(onProgress: () => void): Promise<FFmpegCore> {
             controller.enqueue(chunk);
         },
     });
-    const wasm = await WebAssembly.compileStreaming(
+    return WebAssembly.compileStreaming(
         new Response(response.body!.pipeThrough(chunks), { headers: { 'Content-Type': 'application/wasm' } })
     );
+}
+
+async function startCore(onProgress: () => void): Promise<FFmpegCore> {
+    if (typeof wasm === 'string') onCompiled((wasm = await compile(wasm, onProgress)));
+    const compiled = wasm;
     return new Promise((resolve, reject) => {
         createCore({
             read,
             instantiateWasm: (imports, receive) => {
-                WebAssembly.instantiate(wasm, imports).then(receive).catch(reject);
+                WebAssembly.instantiate(compiled, imports).then(receive).catch(reject);
             },
         }).then(resolve, reject);
     });
@@ -53,7 +66,7 @@ async function fetchCore(onProgress: () => void): Promise<FFmpegCore> {
 function loadCore(onProgress: () => void, onModule: (state: 'loading' | 'ready') => void): Promise<FFmpegCore> {
     if (!core) {
         onModule('loading');
-        core = fetchCore(onProgress).then(
+        core = startCore(onProgress).then(
             (loaded) => {
                 onModule('ready');
                 return loaded;

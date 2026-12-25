@@ -418,7 +418,7 @@
     "error.timeout.short": "Non leggibile, troppo tempo",
     "error.timeout.skipped": "Saltato, la lettura ha richiesto troppo tempo",
     "error.module.title": "Una parte di ClipSheet non è stata caricata",
-    "error.module.text": "Manca una parte dell’app necessaria per leggere {name}. Riprova. Se non basta, ricarica la pagina.",
+    "error.module.text": "Questa parte va caricata una volta da Internet. Controlla la connessione e riprova. Se non basta, ricarica la pagina.",
     "error.module.short": "Non letto, manca una parte dell’app",
     "error.module.skipped": "Saltato, una parte dell’app non è stata caricata",
     "error.formats": "ClipSheet non può leggere video protetti da copia né codec sconosciuti. Formati leggibili:",

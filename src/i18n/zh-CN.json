@@ -384,7 +384,7 @@
     "error.timeout.short": "无法读取，时间过长",
     "error.timeout.skipped": "已跳过，读取时间过长",
     "error.module.title": "ClipSheet 的一部分没有加载",
-    "error.module.text": "缺少读取 {name} 所需的应用组件。请重试。如果仍然不行，请重新加载页面。",
+    "error.module.text": "此部分需要从互联网加载一次。请检查网络连接后重试。如果仍然不行，请重新加载页面。",
     "error.module.short": "未读取，缺少应用组件",
     "error.module.skipped": "已跳过，应用的一部分没有加载",
     "error.formats": "ClipSheet 无法读取有复制保护的视频和未知的编解码器。可读取的格式：",
