@@ -151,9 +151,13 @@ test('everything works offline after loading', async ({ page, context }) => {
     await context.setOffline(true);
     asked.length = 0;
     // The engine replaces its worker after a crash, and when cancelling takes too long
-    // The other one encodes the images
-    expect(page.workers()).toHaveLength(2);
-    const worker = page.workers()[0]!;
+    // The other worker encodes the images, and only that one is told a quality
+    const workers = page.workers();
+    const encodes = await Promise.all(
+        workers.map((one) => one.evaluate(() => String(self.onmessage).includes('quality')))
+    );
+    expect([...encodes].sort()).toEqual([false, true]);
+    const worker = workers[encodes.indexOf(false)]!;
     const closed = worker.waitForEvent('close');
     await worker.evaluate(() => void setTimeout(() => Promise.reject(new Error('boom')).catch(reportError)));
     await closed;

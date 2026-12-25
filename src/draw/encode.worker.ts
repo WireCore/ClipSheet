@@ -11,11 +11,12 @@ export type FromEncoder = 'ready' | Blob | null;
 const post = (message: FromEncoder) => self.postMessage(message);
 
 self.onmessage = async ({ data: { bitmap, format, quality } }: MessageEvent<ToEncode>) => {
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    // The same as for the canvas of the sheet: once lost it stays lost
-    canvas.addEventListener('contextlost', (event) => event.preventDefault());
+    let canvas: OffscreenCanvas | undefined;
     let result: Blob | null = null;
     try {
+        canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        // The same as for the canvas of the sheet: once lost it stays lost
+        canvas.addEventListener('contextlost', (event) => event.preventDefault());
         // In Chromium a bitmaprenderer needs more memory: it copies the pixels to encode them, and keeps them afterwards
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(bitmap, 0, 0);
@@ -27,10 +28,12 @@ self.onmessage = async ({ data: { bitmap, format, quality } }: MessageEvent<ToEn
         // The page has one message for all reasons
     } finally {
         bitmap.close();
-        canvas.width = canvas.height = 0;
+        if (canvas) canvas.width = canvas.height = 0;
     }
     post(result);
 };
+// The image did not arrive, for example for lack of memory
+self.onmessageerror = () => post(null);
 
 // Fails here if the browser lacks something, and then the page goes on without this worker
 const test = new OffscreenCanvas(1, 1);

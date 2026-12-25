@@ -279,6 +279,54 @@ test('cancels, and leaves the finished files', async ({ page }) => {
     await expect(saveButton(page)).toBeFocused();
 });
 
+test('cancels while the worker encodes, and saves again', async ({ page }) => {
+    await onlyDownloads(page);
+    await open(page, 'vp9.webm');
+    await ready(page);
+    await more(page);
+    await page.getByText('Einzelbilder speichern', { exact: true }).click();
+    const downloads: { name: string; path: Promise<string> }[] = [];
+    page.on('download', (file) => downloads.push({ name: file.suggestedFilename(), path: file.path() }));
+    // The third image from now on that goes to the worker is held back until `release`
+    await page.evaluate(() => {
+        const post = Worker.prototype.postMessage;
+        let count = 0;
+        Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<typeof post>) {
+            const send = () => post.apply(this, args);
+            if (!(args[0] as { bitmap?: ImageBitmap }).bitmap || ++count !== 3) return send();
+            document.documentElement.dataset.held = '';
+            window.addEventListener('release', send, { once: true });
+        } as typeof post;
+    });
+    await saveButton(page).click();
+    await expect(page.locator('html[data-held]')).toBeAttached();
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
+    // At once, although the worker has not answered
+    await expect(alert(page, /Speichern abgebrochen.*Dateien sind schon gespeichert/)).toBeVisible();
+    const before = downloads.length;
+    expect(before).toBeLessThan(20);
+
+    // Waits for the image that is still being encoded
+    await saveButton(page).click();
+    await expect(saveButton(page)).toHaveAttribute('aria-busy', 'true');
+    expect(downloads).toHaveLength(before);
+    await page.evaluate(() => window.dispatchEvent(new Event('release')));
+    await expect(alert(page, '21 Dateien als Download gespeichert: vp9_4x5.jpg')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => downloads.length).toBe(before + 21);
+
+    // The same files as from an undisturbed run: the late image is not among them
+    await page.getByRole('button', { name: 'Meldung schließen' }).click();
+    await saveButton(page).click();
+    await expect.poll(() => downloads.length, { timeout: 30_000 }).toBe(before + 42);
+    const files = await Promise.all(
+        downloads.slice(before).map(async ({ name, path }) => ({ name, bytes: readFileSync(await path) }))
+    );
+    const numbers = Array.from({ length: 20 }, (_, i) => `vp9_4x5_${String(i + 1).padStart(2, '0')}.jpg`);
+    expect(files.slice(0, 21).map(({ name }) => name)).toEqual([...numbers, 'vp9_4x5.jpg']);
+    for (const [i, { name, bytes }] of files.slice(0, 21).entries())
+        expect(bytes.equals(files[i + 21]!.bytes), name).toBe(true);
+});
+
 test('says when the image cannot be created', async ({ page }) => {
     await onlyDownloads(page);
     await open(page, 'vp9.webm');

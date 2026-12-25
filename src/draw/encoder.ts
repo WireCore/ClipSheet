@@ -3,7 +3,7 @@ import { encode } from './encode';
 import workerUrl from './encode.worker.ts?worker&url';
 import type { FromEncoder, ToEncode } from './encode.worker';
 
-/** Much longer than the largest image takes; only a worker that the browser has stopped silently needs it */
+/** The largest image takes about 10 s as PNG. Only a worker that the browser has stopped silently needs the limit. */
 const TIMEOUT = 180_000;
 
 export const encoderFile = () => new URL(workerUrl, import.meta.url).href;
@@ -30,7 +30,7 @@ export function startEncoder(): void {
             if (data === 'ready') ready = true;
             else settle?.(data);
         };
-        started.onerror = (event) => {
+        started.onerror = started.onmessageerror = (event: Event) => {
             event.preventDefault();
             if (started === worker) drop();
         };
@@ -48,13 +48,18 @@ export async function encodeAway(canvas: OffscreenCanvas, format: 'jpg' | 'png',
     if (!ready) return encode(canvas, format, quality);
     const bitmap = canvas.transferToImageBitmap();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const blob = await new Promise<Blob | null>((resolve) => {
-        settle = resolve;
-        timer = setTimeout(drop, TIMEOUT);
-        worker!.postMessage({ bitmap, format, quality } satisfies ToEncode, [bitmap]);
-    });
-    clearTimeout(timer);
-    settle = null;
-    if (!blob) throw new Error('image not encoded');
-    return blob;
+    try {
+        const blob = await new Promise<Blob | null>((resolve) => {
+            settle = resolve;
+            timer = setTimeout(drop, TIMEOUT);
+            worker!.postMessage({ bitmap, format, quality } satisfies ToEncode, [bitmap]);
+        });
+        if (!blob) throw new Error('image not encoded');
+        return blob;
+    } finally {
+        clearTimeout(timer);
+        settle = null;
+        // Only still there if it could not be sent
+        bitmap.close();
+    }
 }
