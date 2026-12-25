@@ -18,6 +18,7 @@ export async function importImage(file: Blob): Promise<Blob> {
     // Unlike createImageBitmap, this also takes SVG, which can neither run scripts nor load anything in there
     const image = new Image();
     const url = URL.createObjectURL(file);
+    const canvas = new OffscreenCanvas(0, 0);
     try {
         await new Promise((resolve, reject) => {
             image.onload = resolve;
@@ -31,7 +32,8 @@ export async function importImage(file: Blob): Promise<Blob> {
         await image.decode();
         const zoom = MAX_SIDE / Math.max(width, height);
         const side = (length: number) => Math.max(1, Math.round(length * (vector ? zoom : Math.min(1, zoom))));
-        const canvas = new OffscreenCanvas(side(width), side(height));
+        canvas.width = side(width);
+        canvas.height = side(height);
         const ctx = canvas.getContext('2d')!;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -39,6 +41,8 @@ export async function importImage(file: Blob): Promise<Blob> {
     } catch (error) {
         throw error instanceof ImageError ? error : new ImageError('unreadable');
     } finally {
+        // Up to 59 MB, which would otherwise stay until the next garbage collection
+        canvas.width = canvas.height = 0;
         URL.revokeObjectURL(url);
     }
 }

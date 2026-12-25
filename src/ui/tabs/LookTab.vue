@@ -7,18 +7,19 @@ import { usePictures } from '../../store/pictures';
 import { useSettings } from '../../store/settings';
 import ColorField from '../ColorField.vue';
 import { percent, px, slider } from '../controls';
-import { Down } from '../icons';
+import { Check, Down } from '../icons';
 import ImageField from '../ImageField.vue';
 import NinePicker from '../NinePicker.vue';
 
 const { settings, change } = useSettings();
 const { pictures } = usePictures();
 
+/** `mark`: the color of the check on it */
 const colors = [
-    { name: 'black', value: '#0B0B0B' },
-    { name: 'darkGray', value: '#2B2B2D' },
-    { name: 'lightGray', value: '#E9E9E7' },
-    { name: 'white', value: '#FFFFFF' },
+    { name: 'black', value: '#0B0B0B', mark: '#FFFFFF' },
+    { name: 'darkGray', value: '#2B2B2D', mark: '#FFFFFF' },
+    { name: 'lightGray', value: '#E9E9E7', mark: '#0B0B0B' },
+    { name: 'white', value: '#FFFFFF', mark: '#0B0B0B' },
 ];
 const fits = computed<{ value: Settings['imageFit']; label: string }[]>(() => [
     { value: 'cover', label: t('image.cover') },
@@ -35,16 +36,18 @@ const more = ref(false);
             <span id="look-background" class="text-[13px] font-medium">{{ t('look.background') }}</span>
             <div class="flex gap-2.5">
                 <button
-                    v-for="{ name, value } in colors"
+                    v-for="{ name, value, mark } in colors"
                     :key="name"
                     type="button"
                     :aria-label="t(`look.${name}`)"
                     :title="t(`look.${name}`)"
                     :aria-pressed="settings.background.toUpperCase() === value"
-                    :style="{ background: value }"
-                    class="size-11 cursor-pointer rounded-lg border border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-pressed:outline-offset-5! aria-pressed:shadow-[0_0_0_2px_var(--wc-card),0_0_0_4px_var(--wc-fg)]"
+                    :style="{ background: value, color: mark }"
+                    class="flex size-11 cursor-pointer items-center justify-center rounded-lg border border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
                     @click="change({ background: value })"
-                />
+                >
+                    <Check v-if="settings.background.toUpperCase() === value" class="size-5!" />
+                </button>
             </div>
         </div>
         <ColorField

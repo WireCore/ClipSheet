@@ -12,14 +12,15 @@ declare global {
     }
 }
 
-const test = base.extend({
-    page: async ({ page }, use) => {
+const test = base.extend<{ brokenPicture: boolean }>({
+    /** Playwright's trace fetches pictures that could not be shown once more, which the CSP forbids */
+    brokenPicture: [false, { option: true }],
+    page: async ({ page, brokenPicture }, use) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         page.on('console', (message) => {
-            // Playwright's trace fetches pictures that could not be shown once more, which the CSP forbids
-            if (message.type() === 'error' && !message.text().startsWith("Connecting to 'blob:"))
-                errors.push(message.text());
+            if (message.type() !== 'error') return;
+            if (!brokenPicture || !message.text().startsWith("Connecting to 'blob:")) errors.push(message.text());
         });
         await page.goto('./');
         // Downloads, like in Firefox and Safari
@@ -174,15 +175,18 @@ test('keeps transparency and makes large pictures smaller', async ({ page }) => 
     expect(await run(halves(5000, 1, GREEN))).toMatchObject({ width: 3840, height: 1 });
 });
 
-test('refuses what is no picture, damaged or far too large', async ({ page }) => {
-    await page.goto('tests/e2e/pages/image.html');
-    const run = (data: Buffer, type = 'image/png') =>
-        page.evaluate(([bytes, mime]) => window.importImage(bytes, mime), [[...data], type] as [number[], string]);
-    expect(await run(Buffer.from('no picture'), 'text/plain')).toBe('unreadable');
-    expect(await run(Buffer.alloc(0))).toBe('unreadable');
-    expect(await run(Buffer.from('<svg'), 'image/svg+xml')).toBe('unreadable');
-    expect(await run(halves(200, 200, GREEN).subarray(0, 60))).toBe('unreadable');
-    expect(await run(huge(20_000, 20_000))).toBe('tooLarge');
+test.describe('broken pictures: import', () => {
+    test.use({ brokenPicture: true });
+    test('refuses what is no picture, damaged or far too large', async ({ page }) => {
+        await page.goto('tests/e2e/pages/image.html');
+        const run = (data: Buffer, type = 'image/png') =>
+            page.evaluate(([bytes, mime]) => window.importImage(bytes, mime), [[...data], type] as [number[], string]);
+        expect(await run(Buffer.from('no picture'), 'text/plain')).toBe('unreadable');
+        expect(await run(Buffer.alloc(0))).toBe('unreadable');
+        expect(await run(Buffer.from('<svg'), 'image/svg+xml')).toBe('unreadable');
+        expect(await run(halves(200, 200, GREEN).subarray(0, 60))).toBe('unreadable');
+        expect(await run(huge(20_000, 20_000))).toBe('tooLarge');
+    });
 });
 
 test('imports SVG sharply and without loading anything', async ({ page }) => {
@@ -376,24 +380,27 @@ test('borders, corners, shadow and opacity look the same in the preview and in t
     expect(blue).toBeGreaterThan(200);
 });
 
-test('refuses other files with a message and keeps the old picture', async ({ page }) => {
-    await open(page);
-    await more(page);
-    await flip(page, 'Logo oder Overlay', 'Logo');
-    await choose(page, 'Logo oder Overlay', NOTES, 'Wählen');
-    const alert = logo(page).getByRole('alert');
-    await expect(alert).toContainText('Dieses Bild kann ClipSheet nicht lesen');
-    await choose(page, 'Logo oder Overlay', LOGO, 'Wählen');
-    await expect(logo(page).getByText('Logo.png')).toBeVisible();
-    await expect(alert).toHaveCount(0);
-    const before = await shot(page);
-    await choose(page, 'Logo oder Overlay', picture(huge(20_000, 20_000)), 'Ersetzen');
-    await expect(alert).toContainText('Dieses Bild ist zu groß');
-    await expect(logo(page).getByText('Logo.png')).toBeVisible();
-    expect(await shot(page)).toBe(before);
-    await alert.getByRole('button', { name: 'Meldung schließen' }).click();
-    await expect(alert).toHaveCount(0);
-    await expect(logo(page).getByRole('button', { name: 'Ersetzen' })).toBeFocused();
+test.describe('broken pictures: tab', () => {
+    test.use({ brokenPicture: true });
+    test('refuses other files with a message and keeps the old picture', async ({ page }) => {
+        await open(page);
+        await more(page);
+        await flip(page, 'Logo oder Overlay', 'Logo');
+        await choose(page, 'Logo oder Overlay', NOTES, 'Wählen');
+        const alert = logo(page).getByRole('alert');
+        await expect(alert).toContainText('Dieses Bild kann ClipSheet nicht lesen');
+        await choose(page, 'Logo oder Overlay', LOGO, 'Wählen');
+        await expect(logo(page).getByText('Logo.png')).toBeVisible();
+        await expect(alert).toHaveCount(0);
+        const before = await shot(page);
+        await choose(page, 'Logo oder Overlay', picture(huge(20_000, 20_000)), 'Ersetzen');
+        await expect(alert).toContainText('Dieses Bild ist zu groß');
+        await expect(logo(page).getByText('Logo.png')).toBeVisible();
+        expect(await shot(page)).toBe(before);
+        await alert.getByRole('button', { name: 'Meldung schließen' }).click();
+        await expect(alert).toHaveCount(0);
+        await expect(logo(page).getByRole('button', { name: 'Ersetzen' })).toBeFocused();
+    });
 });
 
 test('draws again without reading the video', async ({ page }) => {
@@ -433,13 +440,14 @@ test('the automatic text color follows the background picture', async ({ page })
     const auto = async (color: RegExp) => {
         await page.getByRole('tab', { name: 'Beschriftung' }).click();
         const text = page.getByRole('tabpanel', { name: 'Beschriftung' });
-        await text.getByRole('button', { name: 'Mehr Optionen' }).click();
+        // It stays open while another tab is shown
+        const options = text.getByRole('button', { name: 'Mehr Optionen' });
+        if ((await options.getAttribute('aria-expanded')) === 'false') await options.click();
         await expect(text.getByRole('button', { name: /^Farbe/ })).toContainText(color);
         await page.getByRole('tab', { name: 'Aussehen' }).click();
     };
     // Without a picture the background stays white, whatever the opacity is
     await auto(/#5a5a5a/i);
-    await more(page);
     await choose(page, 'Hintergrundbild', PICTURE, 'Wählen');
     await image(page).getByRole('slider', { name: 'Deckkraft' }).press('End');
     await auto(/#a8a8a8/i);
