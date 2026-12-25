@@ -18,8 +18,11 @@ import { useSettings } from '../../store/settings';
 import { useVideos } from '../../store/videos';
 import { percent, slider } from '../controls';
 import { Down, Folder } from '../icons';
+import CompareDialog from '../dialogs/CompareDialog.vue';
 import PatternField from '../PatternField.vue';
 
+/** Why the image cannot be saved, or '' */
+defineProps<{ locked: string }>();
 const { settings, change } = useSettings();
 const { current } = useVideos();
 const { state, folder, place, besideOffered, changeFolder } = useSave();
@@ -52,12 +55,10 @@ const existing = computed<{ value: Settings['existing']; label: string }[]>(() =
                 <SegmentedControlItem value="png">PNG</SegmentedControlItem>
             </SegmentedControl>
         </div>
-        <Slider
-            v-if="settings.format === 'jpg'"
-            v-bind="slider('quality')"
-            :label="t('save.quality')"
-            :format-value="percent"
-        />
+        <template v-if="settings.format === 'jpg'">
+            <Slider v-bind="slider('quality')" :label="t('save.quality')" :format-value="percent" />
+            <CompareDialog :locked="locked" />
+        </template>
         <p v-if="settings.fixedSize" class="text-[13px] leading-normal text-pretty text-muted">
             {{ t('save.widthFixed') }}
         </p>

@@ -27,6 +27,12 @@ const MAX_SIDE = 16384;
 const MAX_PIXELS = 268_000_000;
 const MIN_CELL = 8;
 
+export function cellRatio(s: Settings, aspect: number): number {
+    const [cropW, cropH] = s.crop === 'auto' ? [aspect, 1] : s.crop.split(':').map(Number);
+    const ratio = cropW! / cropH!;
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
+}
+
 /**
  * `aspect` is the display aspect ratio of the video. `headerHeight` is the whole height of the header at a width of
  * 820 px. The outer border takes space, so everything starts inside border and padding.
@@ -36,9 +42,7 @@ export function layout(s: Settings, aspect: number, headerHeight: number): Layou
     const scale = width / BASE_WIDTH;
     const px = (value: number) => Math.round(value * scale);
 
-    const [cropW, cropH] = s.crop === 'auto' ? [aspect, 1] : s.crop.split(':').map(Number);
-    const ratio = cropW! / cropH!;
-    const cellRatio = Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
+    const ratio = cellRatio(s, aspect);
 
     const inset = px(s.padding + (s.border ? s.borderWidth : 0));
     const gap = px(s.gap);
@@ -51,8 +55,8 @@ export function layout(s: Settings, aspect: number, headerHeight: number): Layou
     // Room for one cell in a fixed size; a free size has as much height as the grid needs
     const roomH = s.fixedSize ? Math.floor((s.fixedHeight - inset - top - gapsH) / s.rows) : Infinity;
     const roomW = Math.floor((contentW - gapsW) / s.cols);
-    const w = Math.max(1, Math.min(roomW, Math.floor(roomH * cellRatio)));
-    const h = Math.max(1, Math.min(Math.round(w / cellRatio), roomH));
+    const w = Math.max(1, Math.min(roomW, Math.floor(roomH * ratio)));
+    const h = Math.max(1, Math.min(Math.round(w / ratio), roomH));
 
     const gridW = w * s.cols + gapsW;
     const gridH = h * s.rows + gapsH;

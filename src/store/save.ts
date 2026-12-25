@@ -91,6 +91,39 @@ async function withAssets<T>(
     }
 }
 
+/** Ends when nothing draws or encodes a whole image any more; that takes up to 1 GB, so there is only one at a time */
+let turn: Promise<unknown> = Promise.resolve();
+
+/** `signal` ends the waiting at once, but `job` keeps its turn until it is really over: encoding cannot be stopped */
+export function alone<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T> {
+    const run = turn.then(() => {
+        signal.throwIfAborted();
+        return job();
+    });
+    turn = run.catch(() => {});
+    return abortable(run, signal);
+}
+
+/**
+ * Gives `draw` what belongs into the image of a video, once all pictures are read, and all at once, so that it fits
+ * together. Changes from then on are for the next image.
+ */
+export async function drawWith<T>(
+    video: Video,
+    signal: AbortSignal,
+    draw: (v: Video, s: Settings, assets: Assets) => Promise<T>
+): Promise<T> {
+    await abortable(settled(), signal);
+    const times = current.value === video ? usedTimes() : null;
+    const v: Video = { ...video, overrides: times ?? { ...video.overrides } };
+    const s = structuredClone(toRaw(settings));
+    const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
+    return withAssets(blobs, (assets) => holdEngine(() => draw(v, s, assets)));
+}
+
+/** Start of the keys of the texts for an image that could not be made */
+export const imageError = (error: unknown) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
+
 let busy = false;
 
 /** Has to be called directly in the click, because the browser asks the user for access */
@@ -101,7 +134,7 @@ async function save(): Promise<void> {
     const beside = place.value === 'beside';
     const own = (controller = new AbortController());
     let written = 0;
-    let errorKey = writeError;
+    let errorKey: (error: unknown) => string = writeError;
     try {
         let target = beside ? video.folder : folder.value;
         if (place.value === 'folder') target ??= await chooseFolder();
@@ -112,21 +145,17 @@ async function save(): Promise<void> {
         const running = (unit: 'frames' | 'files', done: number, count: number) =>
             (state.value = { kind: 'running', video: video.file.name, unit, done, count });
         running('frames', 0, settings.cols * settings.rows);
-        await abortable(settled(), own.signal);
-
-        // All at once, so that it fits together. Changes from now on are for the next image.
-        const times = current.value === video ? usedTimes() : null;
-        const v: Video = { ...video, overrides: times ?? { ...video.overrides } };
-        const s = structuredClone(toRaw(settings));
-        s.target = beside ? 'beside' : 'folder';
-        const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
-        const progress = (done: number) => running('frames', done, s.cols * s.rows);
-        progress(0);
-
-        errorKey = (error) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
-        const { sheet, singles } = await withAssets(blobs, (assets) =>
-            holdEngine(() => exportSheet(engine, v, s, assets, progress, own.signal))
+        errorKey = imageError;
+        const { v, s, sheet, singles } = await alone(own.signal, () =>
+            drawWith(video, own.signal, async (v, s, assets) => {
+                const progress = (done: number) => {
+                    if (!own.signal.aborted) running('frames', done, s.cols * s.rows);
+                };
+                progress(0);
+                return { v, s, ...(await exportSheet(engine, v, s, assets, progress, own.signal)) };
+            })
         );
+        s.target = beside ? 'beside' : 'folder';
 
         errorKey = writeError;
         const output = new Output(target, s);

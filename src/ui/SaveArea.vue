@@ -3,21 +3,14 @@ import { Alert, Button, Progress } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { useSave } from '../store/save';
-import { useVideos } from '../store/videos';
 import { focusHeading } from './focus';
 import { Download } from './icons';
 
-/** Why the sheet cannot be saved with these settings */
-const props = defineProps<{ problem: 'tooLarge' | 'tooTight' | null }>();
-const { current } = useVideos();
+/** `locked`: why the sheet cannot be saved, or '' */
+const props = defineProps<{ locked: string }>();
 const { state, save, cancel, dismiss } = useSave();
 
-const locked = computed(() => {
-    if (state.value?.kind === 'running') return '';
-    if (current.value?.error) return t('save.lockedUnreadable');
-    if (!current.value?.info) return t('save.lockedReading');
-    return props.problem && t(`preview.${props.problem}.title`);
-});
+const locked = computed(() => (state.value?.kind === 'running' ? '' : props.locked));
 
 const result = computed(() => {
     const now = state.value;

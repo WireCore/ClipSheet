@@ -43,6 +43,12 @@ async function showPreview() {
 }
 
 const problem = ref<'tooLarge' | 'tooTight' | null>(null);
+/** Why the image cannot be saved */
+const locked = computed(() => {
+    if (current.value?.error) return t('save.lockedUnreadable');
+    if (!current.value?.info) return t('save.lockedReading');
+    return problem.value ? t(`preview.${problem.value}.title`) : '';
+});
 const frame = ref<number | null>(null);
 watch([() => current.value?.id, count], () => (frame.value = null));
 async function closeFrame() {
@@ -122,10 +128,10 @@ function dismissNotice() {
                     <TabsContent value="grid"><GridTab /></TabsContent>
                     <TabsContent value="text"><TextTab /></TabsContent>
                     <TabsContent value="look"><LookTab /></TabsContent>
-                    <TabsContent value="save"><SaveTab /></TabsContent>
+                    <TabsContent value="save"><SaveTab :locked="locked" /></TabsContent>
                 </Tabs>
             </div>
-            <SaveArea :problem="problem" />
+            <SaveArea :locked="locked" />
         </aside>
     </div>
 </template>

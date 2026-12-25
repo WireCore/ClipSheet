@@ -278,6 +278,8 @@
     "compare.original": "Original",
     "compare.jpg": "JPG, {quality} %",
     "compare.crop": "Ausschnitt in voller Auflösung",
+    "compare.divider": "Trennlinie zwischen Original und JPG",
+    "compare.measuring": "Wird gemessen",
     "compare.apply": "Übernehmen",
     "template.title": "Vorlagen",
     "template.own": "Eigene",

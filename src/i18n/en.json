@@ -278,6 +278,8 @@
     "compare.original": "Original",
     "compare.jpg": "JPG, {quality}%",
     "compare.crop": "Detail at full resolution",
+    "compare.divider": "Divider between original and JPG",
+    "compare.measuring": "Measuring",
     "compare.apply": "Apply",
     "template.title": "Templates",
     "template.own": "Your own",
