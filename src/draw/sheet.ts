@@ -23,6 +23,7 @@ interface Span {
 }
 /** `x` is the left end, `y` the baseline */
 interface Piece extends Span {
+    direction: 'ltr' | 'rtl';
     x: number;
     y: number;
 }
@@ -41,10 +42,12 @@ const PLATE = 'rgba(0,0,0,.66)';
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
 const graphemes = new Intl.Segmenter();
 
-function setFont(ctx: Ctx, { text, font }: Span) {
+/** Like dir="auto": the first letter decides, for all lines of a text */
+const directionOf = (text: string) => (RTL.test(/\p{L}/u.exec(text)?.[0] ?? '') ? 'rtl' : 'ltr');
+
+function setFont(ctx: Ctx, font: FontStyle, direction: 'ltr' | 'rtl') {
     ctx.font = cssFont(font);
-    // Like dir="auto": the first letter decides
-    ctx.direction = RTL.test(/\p{L}/u.exec(text)?.[0] ?? '') ? 'rtl' : 'ltr';
+    ctx.direction = direction;
     // Widths that do not depend on the scale
     ctx.textRendering = 'geometricPrecision';
 }
@@ -58,7 +61,8 @@ function flow(ctx: Ctx, spans: Span[], maxWidth: number, lineHeight = LINE_HEIGH
     let w = 0;
     ctx.save();
     for (const span of spans) {
-        setFont(ctx, span);
+        const direction = directionOf(span.text);
+        setFont(ctx, span.font, direction);
         const width = (text: string) => ctx.measureText(text).width;
         let piece: Piece | null = null;
         const put = (part: string, glue: string) => {
@@ -73,7 +77,7 @@ function flow(ctx: Ctx, spans: Span[], maxWidth: number, lineHeight = LINE_HEIGH
             if (!piece) {
                 // Half the height of capital letters below the middle of the line
                 const y = size * ((line + 0.5) * lineHeight + 0.35);
-                piece = { ...span, x: start, y };
+                piece = { ...span, direction, x: start, y };
                 pieces.push(piece);
             }
             piece.text = text;
@@ -218,7 +222,7 @@ function drawText(ctx: Ctx, { pieces }: Block, x: number, y: number, scale: numb
     ctx.scale(scale, scale);
     ctx.textAlign = 'left';
     for (const piece of pieces) {
-        setFont(ctx, piece);
+        setFont(ctx, piece.font, piece.direction);
         ctx.fillStyle = piece.color;
         // Shadows are not scaled with the rest
         ctx.shadowColor = piece.font.shadow ? 'rgba(0,0,0,.8)' : 'transparent';

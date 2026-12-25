@@ -94,7 +94,7 @@ for (const [name, scene] of Object.entries(GOLDEN))
     test(`looks right: ${name}`, async ({ page, browserName }) => {
         test.skip(browserName !== 'chromium', 'The pictures are from Chromium');
         const png = await page.evaluate((s) => window.drawing.png(s), scene);
-        expect(Buffer.from(png)).toMatchSnapshot(`${name}.png`, { maxDiffPixelRatio: 0.002 });
+        expect(Buffer.from(png)).toMatchSnapshot(`${name}.png`, { maxDiffPixels: 100 });
     });
 
 test('a very long word stays inside the header and makes it higher', async ({ page }) => {
@@ -111,6 +111,19 @@ test('a very long word stays inside the header and makes it higher', async ({ pa
     ];
     for (const area of areas)
         expect(await page.evaluate(([s, a]) => window.drawing.colors(s, a), [scene, area] as const)).toBe(1);
+});
+
+test('a line of wrapped Arabic text that starts with a Latin word is still written right to left', async ({ page }) => {
+    // The second line is `MMM… ا ا ا ا ا ا`: the thin letters belong on the left, the wide word on the right
+    const name = `الطريق الساحلي ${'M'.repeat(53)}${' ا'.repeat(6)}`;
+    const scene = { settings: { width, background: '#000000' }, content: { name, meta: [] } };
+    const { header } = await page.evaluate((s) => window.drawing.layout(s), scene);
+    expect(header!.h).toBeGreaterThan(40);
+    const ink = (x: number) =>
+        page.evaluate(([s, left, y]) => window.drawing.ink(s, [left, y, 40, 21]), [scene, x, header!.y + 21] as const);
+    const [left, right] = [await ink(14), await ink(740)];
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(right * 0.75);
 });
 
 test('the header has at least its minimum height, and padding on top of it', async ({ page }) => {

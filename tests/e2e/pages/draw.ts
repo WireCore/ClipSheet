@@ -110,6 +110,11 @@ const api = {
         const { ctx } = await draw(scene);
         return new Set(new Uint32Array(ctx.getImageData(...area).data.buffer)).size;
     },
+    /** Number of pixels in a part of the sheet that are not black */
+    async ink(scene: Scene, area: [number, number, number, number]) {
+        const { ctx } = await draw(scene);
+        return new Uint32Array(ctx.getImageData(...area).data.buffer).filter((value) => value !== 0xff000000).length;
+    },
     async same(a: Scene, b: Scene) {
         const [one, two] = [await draw(a), await draw(b)].map(
             ({ ctx, l }) => new Uint32Array(ctx.getImageData(0, 0, l.width, l.height).data.buffer)
