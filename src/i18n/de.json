@@ -39,8 +39,8 @@
     "preview.reading": "Bilder werden gelesen",
     "preview.frame": "Bild {index}, {time}",
     "preview.hint": "Bild anklicken, um es gegen ein anderes auszutauschen",
-    "module.title": "Älteres Format, das Lesen dauert länger",
-    "module.text": "Für AVI, WMV, FLV und MPG lädt ClipSheet einmal ein Zusatzmodul. Das Video selbst bleibt auf diesem PC.",
+    "module.title": "Das Lesen dauert bei diesem Format länger",
+    "module.text": "Für AVI, WMV, FLV, MPG und manche H.265-Videos lädt ClipSheet einmal ein Zusatzmodul. Das Video selbst bleibt auf diesem PC.",
     "module.dismiss": "Hinweis schließen",
     "frame.swap": "Bild austauschen",
     "frame.position": {
@@ -65,7 +65,7 @@
     "editor.more": "Mehr Optionen",
     "editor.save": "Diese Videovorschau speichern",
     "editor.saveAll": {
-        "one": "Alle {count} speichern",
+        "one": "{count} speichern",
         "other": "Alle {count} speichern"
     },
     "tab.grid": "Raster",
@@ -266,6 +266,7 @@
     "batch.preview": "Videovorschau",
     "batch.saved": "Gespeichert",
     "batch.waiting": "Wartet",
+    "batch.unreadable": "Nicht lesbar",
     "batch.reading": {
         "one": "{done} von {count} Bild",
         "other": "{done} von {count} Bildern"
@@ -294,8 +295,8 @@
     "error.timeout.skipped": "Übersprungen, das Lesen hat zu lange gedauert",
     "error.module.title": "Ein Teil von ClipSheet wurde nicht geladen",
     "error.module.text": "Zum Lesen von {name} fehlt ein Teil der App. Versuche es noch einmal. Hilft das nicht, lade die Seite neu.",
-    "error.module.short": "Nicht gelesen, Modul fehlt",
+    "error.module.short": "Nicht gelesen, Teil der App fehlt",
     "error.module.skipped": "Übersprungen, ein Teil der App wurde nicht geladen",
-    "error.formats": "Kopiergeschützte Videos und unbekannte Codecs kann ClipSheet ebenfalls nicht lesen. Lesbare Formate:",
+    "error.formats": "Kopiergeschützte Videos und unbekannte Codecs kann ClipSheet nicht lesen. Lesbare Formate:",
     "error.chooseOther": "Anderes Video wählen"
 }
