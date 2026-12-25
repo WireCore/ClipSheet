@@ -5,4 +5,14 @@
 @theme {
     /* From here on the video list, the preview and the settings are side by side */
     --breakpoint-wide: 69rem;
+    /* As in the theme of WireLayer, with the bundled fonts for Cyrillic and Arabic before those of the system */
+    --font-sans:
+        'Schibsted Grotesk Variable', 'Noto Sans Variable', 'Noto Sans Arabic Variable', ui-sans-serif, system-ui,
+        sans-serif;
+    --font-mono: 'JetBrains Mono Variable', 'Noto Sans Arabic Variable', ui-monospace, monospace;
+}
+
+/* Spacing tears the joined Arabic letters apart */
+:dir(rtl) {
+    letter-spacing: 0 !important;
 }

@@ -100,6 +100,8 @@
     "size.fixed": "Fixed size",
     "size.fixedHint": "Otherwise the grid sets the height",
     "size.preset": "Size preset",
+    "size.hd": "Full HD, 1920 × 1080",
+    "size.uhd": "4K, 3840 × 2160",
     "size.a4Landscape": "A4 landscape, 3508 × 2480",
     "size.a4Portrait": "A4 portrait, 2480 × 3508",
     "size.square": "Square, 2000 × 2000",

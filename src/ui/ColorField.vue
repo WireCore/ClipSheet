@@ -21,6 +21,7 @@ const color = defineModel<string | null>({ required: true });
         <ColorPicker
             :aria-label="label"
             class="w-32!"
+            :classes="{ valueText: '[direction:ltr]', input: '[direction:ltr]' }"
             :model-value="color ?? auto"
             @update:model-value="(value) => (color = value)"
         />

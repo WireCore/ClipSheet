@@ -119,7 +119,11 @@ async function removeSelected() {
                         <Film v-else />
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span dir="ltr" class="truncate text-start text-[13px] font-medium" :title="video.file.name">
+                        <span
+                            dir="ltr"
+                            class="truncate text-start text-[13px] font-medium rtl:text-end"
+                            :title="video.file.name"
+                        >
                             {{ video.file.name }}
                         </span>
                         <span class="text-xs" :class="video.error ? 'text-warn' : 'text-muted'">

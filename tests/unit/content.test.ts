@@ -51,6 +51,15 @@ test('follows the language', async () => {
     ]);
 });
 
+test('is labelled in Arabic, with a date that cannot turn around', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, 0, 30) });
+    await setLang('ar');
+    const { meta, text } = sheetContent(video, { ...DEFAULTS, meta: all, text: true });
+    expect(meta.map((m) => m.label)).toEqual(['المدة', 'الدقة', 'الترميز', 'الحجم', 'معدل الإطارات', 'الصوت']);
+    expect(meta[3]!.value).toBe('2.8 غ.ب');
+    expect(text).toEqual({ label: 'ملاحظة', value: 'Tag1, 25/12/2026' });
+});
+
 test('leaves out what is not known', () => {
     const unknown = { ...video, info: { ...info, duration: 0, fps: 0, audio: null } };
     const { meta } = sheetContent(unknown, { ...DEFAULTS, meta: all });

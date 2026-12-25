@@ -69,7 +69,10 @@ const announced = computed(() => {
 const locale = useLocale();
 const translations = computed(() => {
     const texts = locale.value.translations;
-    const valueText = (share: number) => `${t('compare.original')}: ${percent(share)}, JPG: ${percent(100 - share)}`;
+    const valueText = (share: number) =>
+        [`${t('compare.original')}: ${percent(share)}`, `JPG: ${percent(100 - share)}`].join(
+            t('template.has.separator')
+        );
     return { ...texts, compare: { ...texts.compare, valueText } };
 });
 const progress = computed(() => {

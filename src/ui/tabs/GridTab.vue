@@ -27,8 +27,8 @@ const minutes = (value: number) => clock(value).slice(3);
 const more = ref(false);
 
 const sizes = computed<{ value: Settings['sizePreset']; label: string }[]>(() => [
-    { value: 'hd', label: 'Full HD, 1920 × 1080' },
-    { value: 'uhd', label: '4K, 3840 × 2160' },
+    { value: 'hd', label: t('size.hd') },
+    { value: 'uhd', label: t('size.uhd') },
     { value: 'a4l', label: t('size.a4Landscape') },
     { value: 'a4p', label: t('size.a4Portrait') },
     { value: 'square', label: t('size.square') },

@@ -1,4 +1,4 @@
-import { fill, nameParts } from '../core/filename';
+import { fill, INVISIBLE, nameParts } from '../core/filename';
 import { bytes, clock } from '../core/format';
 import type { Settings } from '../core/settings';
 import type { VideoInfo } from '../engine/types';
@@ -24,7 +24,8 @@ export function sheetContent(
     const meta = Object.entries(values).flatMap(([key, value]) =>
         value && s.meta[key as keyof typeof values] ? [{ label: t(`meta.${key}`, {}, locale), value }] : []
     );
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format();
+    // The direction marks of an Arabic date would turn it around next to Latin text
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format().replace(INVISIBLE, '');
     const value = s.text ? fill(s.textValue, { ...nameParts(file.name, info.duration, s), date, duration }).trim() : '';
     const text = value ? { label: s.textLabel ?? t('text.defaultName', {}, locale), value } : null;
     return { name: s.meta.name ? file.name : '', meta, text };

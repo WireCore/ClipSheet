@@ -26,6 +26,7 @@ interface Piece extends Span {
     direction: 'ltr' | 'rtl';
     x: number;
     y: number;
+    w: number;
 }
 interface Block {
     w: number;
@@ -79,11 +80,12 @@ function flow(ctx: Ctx, all: Span[], maxWidth: number, lineHeight = LINE_HEIGHT)
             if (!piece) {
                 // Half the height of capital letters below the middle of the line
                 const y = size * ((line + 0.5) * lineHeight + 0.35);
-                piece = { ...span, direction, x: start, y };
+                piece = { ...span, direction, x: start, y, w: 0 };
                 pieces.push(piece);
             }
             piece.text = text;
-            x = start + width(text);
+            piece.w = width(text);
+            x = start + piece.w;
             w = Math.max(w, x);
         };
         for (const word of span.text.split(/[ \t\r\n]+/).filter(Boolean)) {
@@ -92,6 +94,8 @@ function flow(ctx: Ctx, all: Span[], maxWidth: number, lineHeight = LINE_HEIGHT)
         }
     }
     ctx.restore();
+    // The first text decides for all: a value is to the left of its Arabic label
+    if (spans[0] && directionOf(spans[0].text) === 'rtl') for (const piece of pieces) piece.x = w - piece.x - piece.w;
     return { w, h: pieces.length && (line + 1) * size * lineHeight, pieces };
 }
 

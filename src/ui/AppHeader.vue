@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { Button, IconButton, Menu, useColorScheme, type MenuEntry } from '@wirecore/wirelayer-vue';
 import { computed, ref } from 'vue';
-import { AVAILABLE, lang, LANGS, setLang, t, type Lang } from '../i18n';
+import { lang, LANGS, setLang, t, type Lang } from '../i18n';
 import { localSet } from '../store/kv';
 import { Down, Globe, Lock, Sun } from './icons';
 
-const languages = LANGS.filter(({ code }) => AVAILABLE.includes(code));
 const items = computed<MenuEntry[]>(() => [
     {
         type: 'radio',
         name: 'lang',
         value: lang.value,
-        items: languages.map(({ code, name }) => ({ value: code, label: name, closeOnSelect: true })),
+        items: LANGS.map(({ code, name }) => ({ value: code, label: name, closeOnSelect: true })),
     },
 ]);
 
@@ -61,7 +60,7 @@ function toggleMode() {
         <Menu :items="items" placement="bottom-end" @value-change="(_, value) => chooseLang(value as Lang)">
             <Button variant="text" size="sm" class="h-9!" :aria-label="t('app.language')">
                 <Globe />
-                <span class="max-sm:hidden">{{ languages.find(({ code }) => code === lang)?.name }}</span>
+                <span class="max-sm:hidden">{{ LANGS.find(({ code }) => code === lang)?.name }}</span>
                 <Down class="size-3.5! text-muted" />
             </Button>
         </Menu>

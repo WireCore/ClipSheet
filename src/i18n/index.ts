@@ -22,9 +22,6 @@ type Messages = Record<string, string | Partial<Record<Intl.LDMLPluralRule, stri
 // English is the fallback and always there; every other file is its own chunk
 const files = import.meta.glob<Messages>(['./*.json', '!./en.json'], { import: 'default' });
 
-/** The languages that have texts; the others of `LANGS` show English */
-export const AVAILABLE: Lang[] = LANGS.map((l) => l.code).filter((code) => code === 'en' || `./${code}.json` in files);
-
 /** The texts of the WireLayer components */
 const components: Record<Exclude<Lang, 'en'>, () => Promise<Translations>> = {
     de: async () => (await import('@wirecore/wirelayer-vue/locales/de')).de,
@@ -48,7 +45,7 @@ let requests = 0;
 
 export async function setLang(wanted: Lang): Promise<void> {
     const request = ++requests;
-    let next: Lang = AVAILABLE.includes(wanted) ? wanted : 'en';
+    let next = wanted;
     if (next !== 'en') {
         try {
             const [texts, wirelayer] = await Promise.all([files[`./${next}.json`]!(), components[next]()]);

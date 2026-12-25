@@ -1,6 +1,6 @@
 import { messages as wirelayer } from '@wirecore/wirelayer-recipes';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { AVAILABLE, detectLang, lang, LANGS, setLang, t } from '../../src/i18n';
+import { detectLang, lang, LANGS, setLang, t } from '../../src/i18n';
 import { ru } from '../../src/i18n/wirelayer-ru';
 import { zhCN } from '../../src/i18n/wirelayer-zh-CN';
 import type { ReadErrorCode } from '../../src/engine/types';
@@ -37,10 +37,10 @@ test('detects the language of the browser', () => {
     expect(detectLang([])).toBe('en');
 });
 
-test('lists eleven languages and knows which have texts', () => {
+test('has the texts of eleven languages', () => {
     expect(LANGS.map((l) => l.code).join(' ')).toBe('de en ru fr es it ar pt-BR tr pl zh-CN');
     expect(LANGS.filter((l) => l.dir === 'rtl').map((l) => l.code)).toEqual(['ar']);
-    expect([...AVAILABLE].sort()).toEqual(['de', 'en']);
+    expect(Object.keys(files).sort()).toEqual(LANGS.map(({ code }) => `../../src/i18n/${code}.json`).sort());
 });
 
 test('chooses the plural form and follows the language', async () => {
@@ -71,12 +71,26 @@ test('describes a template in the chosen language', async () => {
     expect(of({ border: true, text: true })).toBe('Rahmen, Textfeld, JPG');
 });
 
-test('a language without a file falls back to English', async () => {
-    await setLang('de');
+test('Arabic is written from right to left', async () => {
     await setLang('ar');
-    expect(lang.value).toBe('en');
+    expect(root).toEqual({ lang: 'ar', dir: 'rtl' });
+    expect(['frames', 'frame.back'].map((key) => t(key, { count: 3 }))).toEqual(['3 صور', '3 ثوانٍ للخلف']);
+    await setLang('en');
     expect(root).toEqual({ lang: 'en', dir: 'ltr' });
-    expect(t('app.lock')).toBe('Videos stay on this PC');
+});
+
+test('a language that cannot be loaded falls back to English', async () => {
+    vi.resetModules();
+    vi.doMock('../../src/i18n/ar.json', () => {
+        throw new Error('offline');
+    });
+    const fresh = await import('../../src/i18n');
+    await fresh.setLang('de');
+    await fresh.setLang('ar');
+    expect(fresh.lang.value).toBe('en');
+    expect(root).toEqual({ lang: 'en', dir: 'ltr' });
+    expect(fresh.t('app.lock')).toBe('Videos stay on this PC');
+    vi.doUnmock('../../src/i18n/ar.json');
 });
 
 test('the last call of setLang wins', async () => {
@@ -98,14 +112,48 @@ test('a key missing in a language is taken from English', async () => {
 
 test.each(Object.entries(files))('%s matches de.json', (path, texts) => {
     const code = path.slice(path.lastIndexOf('/') + 1, -'.json'.length);
-    const categories = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
+    const rules = new Intl.PluralRules(code);
+    const categories = rules.resolvedOptions().pluralCategories;
+    // In Russian, `one` is also for 21: such a form must not leave out the number
+    const numbers = Array.from({ length: 200 }, (_, i) => rules.select(i + 1));
+    const shared = categories.filter((form) => numbers.filter((other) => other === form).length > 1);
     expect(Object.keys(texts).sort()).toEqual(Object.keys(de).sort());
     for (const [key, message] of Object.entries(texts)) {
         expect(typeof message, key).toBe(typeof de[key]);
         expect(placeholders(message), key).toEqual(placeholders(de[key]!));
-        if (typeof message !== 'string') expect(Object.keys(message), key).toEqual(expect.arrayContaining(categories));
+        if (typeof message !== 'string') {
+            expect(Object.keys(message).sort(), key).toEqual([...categories].sort());
+            for (const form of shared) expect(placeholders(message[form]!), key).toEqual(placeholders(de[key]!));
+        }
         for (const form of forms(message)) expect(form, key).not.toMatch(/^\s*$|Kontaktb|Bogen/);
     }
+});
+
+test.each(Object.entries(files))('%s names the labels as they are', (_, texts) => {
+    const named: Record<string, string[]> = {
+        'image.lost.image.text': ['tab.look'],
+        'image.lost.logo.text': ['tab.look'],
+        'save.widthFixed': ['tab.grid'],
+        'save.targetHint': ['save.beside', 'start.openFolder'],
+        'batch.stopped.denied': ['batch.resume'],
+        'batch.stopped.full': ['batch.resume'],
+        'batch.stopped.gone': ['batch.resume'],
+        'help.content.text': ['tab.text', 'tab.save'],
+        'privacy.delete.text': ['tab.look', 'editor.more'],
+    };
+    for (const [key, labels] of Object.entries(named))
+        for (const label of labels) expect(texts[key], `${key}: ${label}`).toContain(texts[label]);
+    const variables = ['name', 'date', 'duration', 'grid'].map((key) => texts[`var.${key}`]);
+    expect(new Set(variables).size).toBe(4);
+    expect(variables.join('')).not.toMatch(/[{}]/);
+});
+
+test('names in Arabic sentences keep their own direction', () => {
+    for (const [key, message] of Object.entries(files['../../src/i18n/ar.json']!))
+        for (const form of forms(message)) {
+            expect(form.replace(/\u2068\{\w+\}\u2069/g, ''), key).not.toMatch(/\{(name|folder|template)\}/);
+            expect(form.replace(/\u2066[^\u2069]+\u2069/g, ''), key).not.toContain('×');
+        }
 });
 
 test('every read error has its texts', () => {

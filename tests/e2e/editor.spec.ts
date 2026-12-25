@@ -391,7 +391,7 @@ test('dropped links and text only go into text fields', async ({ page }) => {
 test('changes language and mode', async ({ page }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.getByRole('button', { name: 'Sprache' }).click();
-    await expect(page.getByRole('menuitemradio')).toHaveText(['Deutsch', 'English']);
+    await expect(page.getByRole('menuitemradio')).toHaveCount(11);
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drop videos or folders here');
     const background = () => page.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor);
