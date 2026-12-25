@@ -104,6 +104,11 @@ test('every read error has its texts', () => {
             expect(de, `${code}.${part}`).toHaveProperty([`error.${code}.${part}`]);
 });
 
+test('every error while saving has its texts', () => {
+    for (const code of ['denied', 'full', 'gone', 'image', 'write'])
+        for (const part of ['title', 'text']) expect(de).toHaveProperty([`save.error.${code}.${part}`]);
+});
+
 test.each([ru, zhCN])('WireLayer texts are complete', (texts) => {
     const shape = (value: unknown): unknown =>
         value && typeof value === 'object'

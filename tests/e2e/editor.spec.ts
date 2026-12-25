@@ -282,7 +282,7 @@ test('sets a fixed size and says when it cannot work', async ({ page }) => {
     await width.pressSequentially('16384');
     await expect(height).toHaveValue('16384');
     await expect(page.getByRole('combobox', { name: 'Größenvorlage' })).toHaveText('Eigene Größe');
-    await expect(page.getByText('Das Bild wird zu groß')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Das Bild wird zu groß')).toBeVisible();
     await expect(frames(page)).toHaveCount(20);
 
     await page.getByText('Seitenverhältnis sperren', { exact: true }).click();
@@ -292,8 +292,8 @@ test('sets a fixed size and says when it cannot work', async ({ page }) => {
     await height.blur();
     await expect(height).toHaveValue('200');
     await expect(page.getByText('16384 × 200 px')).toBeVisible();
-    await expect(page.getByText('Das Raster passt nicht in diese Bildgröße')).toBeVisible();
-    await expect(page.getByText('Das Bild wird zu groß')).toBeHidden();
+    await expect(page.getByRole('main').getByText('Das Raster passt nicht in diese Bildgröße')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Das Bild wird zu groß')).toBeHidden();
     await expect(frames(page)).toHaveCount(0);
     await expect(page.getByText('Bild anklicken')).toBeHidden();
 
@@ -422,7 +422,8 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const)
             await video(page, name).focus();
             await page.keyboard.press('Enter');
             await expect(page.getByRole('heading', { level: 1, name: title })).toBeInViewport();
-            await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(100);
+            // The end of the movement, which would otherwise disturb the next one: only the header is out of view
+            await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(57);
             await expect(video(page, name)).toBeFocused();
         }
     });

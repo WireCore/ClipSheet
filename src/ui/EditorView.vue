@@ -8,8 +8,10 @@ import { useVideos } from '../store/videos';
 import { focusHeading } from './focus';
 import FrameBar from './FrameBar.vue';
 import ModuleNotice from './ModuleNotice.vue';
+import SaveArea from './SaveArea.vue';
 import SheetPreview from './SheetPreview.vue';
 import GridTab from './tabs/GridTab.vue';
+import SaveTab from './tabs/SaveTab.vue';
 import UnreadablePanel from './UnreadablePanel.vue';
 import VideoList from './VideoList.vue';
 
@@ -38,6 +40,7 @@ async function showPreview() {
     main.value?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
 }
 
+const problem = ref<'tooLarge' | 'tooTight' | null>(null);
 const frame = ref<number | null>(null);
 watch([() => current.value?.id, count], () => (frame.value = null));
 async function closeFrame() {
@@ -80,7 +83,13 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
                     <span class="text-[13px] text-muted">{{ size }}</span>
                 </div>
                 <ModuleNotice v-if="noticeShown" :progress="reading ? progress : null" @dismiss="dismissNotice" />
-                <SheetPreview v-if="current.info" v-model="frame" :file="current.file" :info="current.info">
+                <SheetPreview
+                    v-if="current.info"
+                    v-model="frame"
+                    v-model:problem="problem"
+                    :file="current.file"
+                    :info="current.info"
+                >
                     <FrameBar
                         v-if="frame !== null"
                         :index="frame"
@@ -94,28 +103,33 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
                         {{ reading ? t('preview.reading') : t('preview.hint') }}
                     </p>
                 </SheetPreview>
-                <Skeleton v-else class="mx-auto aspect-video w-full max-w-[820px]" />
+                <Skeleton v-else class="mx-auto aspect-video h-auto! w-full max-w-[820px]" />
             </template>
         </main>
         <aside
             :aria-label="t('editor.settings')"
-            class="flex shrink-0 flex-col gap-4 border-line bg-card px-5 py-4 max-wide:border-t wide:w-[344px] wide:overflow-y-auto wide:border-s"
+            class="flex shrink-0 flex-col border-line bg-card max-wide:border-t wide:w-[344px] wide:border-s"
         >
-            <Field :label="t('editor.template')">
-                <Select
-                    :items="presets"
-                    :model-value="presetId"
-                    :placeholder="t('editor.custom')"
-                    :classes="{ trigger: 'h-11' }"
-                    @update:model-value="(id) => id && apply(id)"
-                />
-            </Field>
-            <Tabs default-value="grid" :label="t('editor.settings')">
-                <TabsList>
-                    <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>
-                </TabsList>
-                <TabsContent value="grid"><GridTab /></TabsContent>
-            </Tabs>
+            <div class="flex flex-col gap-4 px-5 py-4 wide:min-h-0 wide:flex-1 wide:overflow-y-auto">
+                <Field :label="t('editor.template')">
+                    <Select
+                        :items="presets"
+                        :model-value="presetId"
+                        :placeholder="t('editor.custom')"
+                        :classes="{ trigger: 'h-11' }"
+                        @update:model-value="(id) => id && apply(id)"
+                    />
+                </Field>
+                <Tabs default-value="grid" :label="t('editor.settings')">
+                    <TabsList>
+                        <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>
+                        <TabsTrigger value="save">{{ t('tab.save') }}</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="grid"><GridTab /></TabsContent>
+                    <TabsContent value="save"><SaveTab /></TabsContent>
+                </Tabs>
+            </div>
+            <SaveArea :problem="problem" />
         </aside>
     </div>
 </template>

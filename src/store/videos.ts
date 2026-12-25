@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue';
-import { frameTimes } from '../core/times';
+import { frameRequest } from '../core/times';
 import { THUMBNAIL, thumbnail } from '../draw/thumbnail';
 import { createEngine } from '../engine/client';
 import { ReadError, type FrameRequest, type ReadErrorCode, type VideoInfo } from '../engine/types';
@@ -52,22 +52,13 @@ interface Wanted extends FrameRequest {
 const wanted = computed<Wanted | null>(() => {
     const video = current.value;
     if (!video?.info || video.error) return null;
-    const { duration, width, height } = video.info;
-    const { cols, rows, skipStart, skipEnd, avoidBlank } = settings;
-    const times = frameTimes(duration, { cols, rows, skipStart, skipEnd }, video.overrides);
-    // The distance in a grid with twice the frames: a replacement stays in its own part of the video
-    const [a, b] = frameTimes(duration, { cols, rows: 2 * rows, skipStart, skipEnd }, {}) as [number, number];
-    const fixed = times.map((_, i) => i in video.overrides);
-    const zoom = Math.min(1, PREVIEW_SIZE / Math.max(width, height));
+    const zoom = Math.min(1, PREVIEW_SIZE / Math.max(video.info.width, video.info.height));
+    const request = frameRequest(video.info, settings, video.overrides, zoom);
+    const { times, fixed, avoidBlank } = request;
     return {
+        ...request,
         video: video.id,
         keys: times.map((time, i) => `${fixed[i] ? 'fixed' : avoidBlank} ${time}`),
-        times,
-        width: Math.max(1, Math.round(width * zoom)),
-        height: Math.max(1, Math.round(height * zoom)),
-        avoidBlank,
-        fixed,
-        reach: b - a,
     };
 });
 /** The last request whose frames are all there */
@@ -115,9 +106,25 @@ function dropFrames(count = 0) {
 let running: AbortController | null = null;
 let busyWith: Video | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let held = false;
+
+/** Stops all of that while `job` uses the engine, which waits by itself until it is free, and goes on afterwards */
+export async function holdEngine<T>(job: () => Promise<T>): Promise<T> {
+    held = true;
+    clearTimeout(timer);
+    running?.abort();
+    running = busyWith = null;
+    try {
+        return await job();
+    } finally {
+        held = false;
+        void work();
+    }
+}
 
 async function work() {
     clearTimeout(timer);
+    if (held) return;
     running?.abort();
     const own = (running = new AbortController());
     try {

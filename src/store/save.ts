@@ -1,0 +1,145 @@
+import { computed, ref, shallowRef, toRaw, watch } from 'vue';
+import { outputName, safeName, withSuffix } from '../core/filename';
+import { clock } from '../core/format';
+import type { Settings } from '../core/settings';
+import { exportSheet } from '../draw/export';
+import { ReadError } from '../engine/types';
+import { Output } from '../files/output';
+import { useSettings } from './settings';
+import { engine, holdEngine, useVideos, type Video } from './videos';
+
+/** `written`: files that were finished before the end; `error`: start of the keys of the texts */
+type SaveState =
+    | { kind: 'running'; video: string; done: number; count: number }
+    | { kind: 'saved'; name: string; count: number; download: boolean }
+    | { kind: 'cancelled'; written: number }
+    | { kind: 'failed'; error: string; video: string; written: number };
+
+const { settings } = useSettings();
+const { list, current } = useVideos();
+
+const state = ref<SaveState | null>(null);
+/** Kept in memory only */
+const folder = shallowRef<FileSystemDirectoryHandle | null>(null);
+/** The videos were all opened as part of a folder */
+const besideOffered = computed(() => list.value.every((video) => video.folder));
+const place = computed(() => {
+    if (!window.showDirectoryPicker) return 'download';
+    return settings.target === 'beside' && besideOffered.value ? 'beside' : 'folder';
+});
+
+let controller: AbortController | null = null;
+
+// What happened to one video says nothing about the next one
+watch(current, () => {
+    if (state.value?.kind !== 'running') state.value = null;
+});
+
+/** The name under which the image of a video is saved, as long as there is no such file */
+export function imageName({ file, info }: Pick<Video, 'file' | 'info'>, s: Settings): string {
+    const dot = file.name.lastIndexOf('.');
+    const now = new Date();
+    const parts = {
+        name: file.name.slice(0, dot),
+        grid: `${s.cols}x${s.rows}`,
+        date: [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+            .map((part) => String(part).padStart(2, '0'))
+            .join('-'),
+        duration: clock(info?.duration ?? 0),
+    };
+    return outputName(s, parts, file.name.slice(dot + 1));
+}
+
+const errorOf = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error.name : '');
+
+function writeError(error: unknown): string {
+    const texts: Record<string, string> = {
+        NotAllowedError: 'denied',
+        SecurityError: 'denied',
+        NoModificationAllowedError: 'denied',
+        QuotaExceededError: 'full',
+        NotFoundError: 'gone',
+    };
+    return `save.error.${texts[errorOf(error)] ?? 'write'}`;
+}
+
+/** Gives back nothing if the user closes the dialog */
+async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> {
+    try {
+        return (folder.value = await window.showDirectoryPicker!({ mode: 'readwrite' }));
+    } catch (error) {
+        if (errorOf(error) !== 'AbortError') throw error;
+        return null;
+    }
+}
+
+let busy = false;
+
+/** Has to be called directly in the click, because the browser asks the user for access */
+async function save(): Promise<void> {
+    const video = current.value;
+    if (busy || !video?.info || video.error) return;
+    busy = true;
+    // Changes from now on are for the next image
+    const v: Video = { ...video, overrides: { ...video.overrides } };
+    const s = structuredClone(toRaw(settings));
+    const beside = place.value === 'beside';
+    s.target = beside ? 'beside' : 'folder';
+    const own = (controller = new AbortController());
+    let written = 0;
+    let errorKey = writeError;
+    try {
+        let target = beside ? v.folder : folder.value;
+        if (place.value === 'folder') target ??= await chooseFolder();
+        if (!target && place.value !== 'download') return;
+        if (target && (await target.requestPermission({ mode: 'readwrite' })) !== 'granted')
+            throw new DOMException('', 'NotAllowedError');
+
+        const count = s.cols * s.rows;
+        const progress = (done: number) => (state.value = { kind: 'running', video: v.file.name, done, count });
+        progress(0);
+        errorKey = (error) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
+        const assets = { image: null, logo: null };
+        const { sheet, singles } = await holdEngine(() => exportSheet(engine, v, s, assets, progress, own.signal));
+
+        errorKey = writeError;
+        const output = new Output(target, s);
+        const path = beside ? v.path : s.keepTree ? v.path.map(safeName).filter(Boolean) : [];
+        const name = await output.write(imageName(v, s), path, sheet);
+        written++;
+        for (const { index, blob } of singles) {
+            own.signal.throwIfAborted();
+            await output.write(withSuffix(name, `_${String(index + 1).padStart(2, '0')}`), path, blob);
+            written++;
+        }
+        state.value = { kind: 'saved', name, count: written, download: !target };
+    } catch (error) {
+        state.value = own.signal.aborted
+            ? { kind: 'cancelled', written }
+            : { kind: 'failed', error: errorKey(error), video: v.file.name, written };
+    } finally {
+        busy = false;
+    }
+}
+
+/** For the button in the settings; a dialog that does not open shows as an error like the ones of saving */
+async function changeFolder() {
+    try {
+        await chooseFolder();
+    } catch (error) {
+        state.value = { kind: 'failed', error: writeError(error), video: '', written: 0 };
+    }
+}
+
+export function useSave() {
+    return {
+        state,
+        folder,
+        place,
+        besideOffered,
+        save,
+        changeFolder,
+        cancel: () => controller?.abort(),
+        dismiss: () => (state.value = null),
+    };
+}

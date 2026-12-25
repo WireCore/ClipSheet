@@ -54,6 +54,7 @@ const log = () => calls.map((c) => `${c.type} ${c.name}`);
 
 type Videos = ReturnType<(typeof import('../../src/store/videos'))['useVideos']>;
 let videos: Videos;
+let holdEngine: (typeof import('../../src/store/videos'))['holdEngine'];
 let ReadError: (typeof import('../../src/engine/types'))['ReadError'];
 let change: ReturnType<(typeof import('../../src/store/settings'))['useSettings']>['change'];
 
@@ -63,7 +64,9 @@ beforeEach(async () => {
     calls = [];
     bitmaps = [];
     ({ ReadError } = await import('../../src/engine/types'));
-    videos = (await import('../../src/store/videos')).useVideos();
+    const store = await import('../../src/store/videos');
+    videos = store.useVideos();
+    holdEngine = store.holdEngine;
     change = (await import('../../src/store/settings')).useSettings().change;
 });
 
@@ -326,4 +329,29 @@ test('says when a choice contains no videos, but not when it is cancelled', asyn
     await videos.take(Promise.resolve([pick('a.mp4')]));
     expect(videos.nothingFound.value).toBe(false);
     expect(videos.list.value).toHaveLength(1);
+});
+
+test('saving stops the work in the background, which goes on afterwards', async () => {
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    last().answer(info);
+    await settle();
+    const running = last();
+    let finish!: (value: string) => void;
+    const job = holdEngine(() => new Promise<string>((resolve) => (finish = resolve)));
+    expect(running.signal.aborted).toBe(true);
+    // Nothing starts it before the end: no change, no other choice, no new video
+    change({ skipStart: 5 });
+    videos.current.value = videos.list.value[1]!;
+    videos.add([pick('c.mp4')]);
+    videos.retry(videos.current.value!);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toHaveLength(2);
+    finish('done');
+    expect(await job).toBe('done');
+    await settle();
+    expect(log().slice(2)).toEqual(['probe b.mp4']);
+
+    await expect(holdEngine(() => Promise.reject(new Error('no')))).rejects.toThrow('no');
+    await settle();
+    expect(log().slice(3)).toEqual(['probe b.mp4']);
 });

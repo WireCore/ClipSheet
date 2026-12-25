@@ -16,6 +16,9 @@ const props = defineProps<{ file: File; info: VideoInfo }>();
 /** Position of the frame that is being swapped */
 const selected = defineModel<number | null>({ required: true });
 
+/** Why this cannot be saved; `tooTight` hides the preview as well */
+const problem = defineModel<'tooLarge' | 'tooTight' | null>('problem', { required: true });
+
 const { settings } = useSettings();
 const { frames, times, reading } = useVideos();
 
@@ -54,6 +57,11 @@ const aspect = computed(() => props.info.width / props.info.height);
 
 /** As it will be saved */
 const real = computed(() => layout(settings, aspect.value, headerHeight.value));
+watch(
+    () => (real.value.tooTight ? 'tooTight' : real.value.tooLarge ? 'tooLarge' : null),
+    (now) => (problem.value = now),
+    { immediate: true }
+);
 const cssWidth = computed(() => {
     const fitting = (MAX_HEIGHT * real.value.width) / real.value.height;
     return Math.round(Math.min(roomWidth.value, MAX_WIDTH, Math.max(MIN_WIDTH, fitting)));

@@ -9,7 +9,10 @@ export interface Picked {
 // Chromium only, therefore not in TypeScript's DOM types
 declare global {
     interface Window {
-        showDirectoryPicker?(options: { mode: 'read' }): Promise<FileSystemDirectoryHandle>;
+        showDirectoryPicker?(options: { mode: 'read' | 'readwrite' }): Promise<FileSystemDirectoryHandle>;
+    }
+    interface FileSystemHandle {
+        requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
     }
     interface DataTransferItem {
         getAsFileSystemHandle?(): Promise<FileSystemHandle | null>;
