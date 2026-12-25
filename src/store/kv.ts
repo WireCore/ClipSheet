@@ -4,11 +4,16 @@ const PATIENCE = 5000;
 function open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open('clipsheet', 1);
-        const timer = setTimeout(() => reject(new Error('IndexedDB does not answer')), PATIENCE);
+        let late = false;
+        const timer = setTimeout(() => {
+            late = true;
+            reject(new Error('IndexedDB does not answer'));
+        }, PATIENCE);
         request.onupgradeneeded = () => request.result.createObjectStore('kv');
         request.onsuccess = () => {
             clearTimeout(timer);
-            resolve(request.result);
+            if (late) request.result.close();
+            else resolve(request.result);
         };
         request.onerror = () => {
             clearTimeout(timer);

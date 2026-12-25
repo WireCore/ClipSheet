@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { halves } from './pictures';
 
 const test = base.extend<{ brokenPicture: boolean }>({
@@ -333,7 +333,7 @@ test('exports a template with its logo and imports it beside the old one', async
 test.describe('damaged pictures', () => {
     test.use({ brokenPicture: true });
 
-    test('refuses other files with a message and changes nothing', async ({ page }) => {
+    test('refuses other files with a message and changes nothing', async ({ page }, testInfo) => {
         await open(page);
         await field(page).click();
         const good = { app: 'clipsheet', version: 1, name: 'A', settings: {} };
@@ -343,7 +343,6 @@ test.describe('damaged pictures', () => {
             [JSON.stringify({ ...good, app: 'other' }), 'Das ist keine Vorlage von ClipSheet'],
             [JSON.stringify({ ...good, version: 2 }), 'Diese Vorlage kommt aus einer anderen Version'],
             [JSON.stringify({ ...good, logo: picture }), 'Ein Bild in dieser Vorlage ist beschädigt'],
-            [' '.repeat(20 * 1024 * 1024 + 1), 'Diese Datei ist zu groß'],
         ] as const) {
             await pick(page, () => button(page, 'Importieren').click(), {
                 name: 'x.json',
@@ -353,6 +352,12 @@ test.describe('damaged pictures', () => {
             await expect(alert(page)).toContainText(message);
             await expect(own(page)).toHaveCount(0);
         }
+        // Takes no room on the disk
+        const huge = testInfo.outputPath('huge.json');
+        writeFileSync(huge, '');
+        truncateSync(huge, 100 * 1024 * 1024 + 1);
+        await pick(page, () => button(page, 'Importieren').click(), huge);
+        await expect(alert(page)).toContainText('Diese Datei ist zu groß');
         await expect(row(page, 'Standard')).toHaveAttribute('aria-pressed', 'true');
         await button(page, 'Meldung schließen').click();
         await expect(alert(page)).toHaveCount(0);
@@ -374,6 +379,10 @@ test.describe('damaged pictures', () => {
             store.put(5, 'image');
             store.put({ name: 'Halb', settings: 'x', image: 3 }, 'template:a');
             store.put('x', 'template:b');
+            store.put(
+                { name: 'Kaputt', settings: { logo: true }, image: null, logo: new Blob(['no picture']) },
+                'template:d'
+            );
             store.put({ name: {}, settings: {} }, 'template:c');
             await new Promise((resolve) => (store.transaction.oncomplete = resolve));
             db.close();
@@ -384,10 +393,18 @@ test.describe('damaged pictures', () => {
         await open(page);
         await expect(columns(page)).toHaveText('4');
         await expect(page.getByRole('group', { name: 'Zeilen' })).toHaveText('8');
+        const lost = page.getByRole('complementary').getByRole('alert');
+        await expect(lost).toContainText('Das Logo fehlt');
+        await lost.getByRole('button', { name: 'Meldung schließen' }).click();
+        await expect(lost).toHaveCount(0);
+        await expect(field(page)).toBeFocused();
         await field(page).click();
-        await expect(own(page)).toHaveText([/^Halb\s*Zeitstempel, Kopfzeile, JPG\s*4 × 5$/]);
-        await own(page).click();
-        await expect(own(page)).toHaveAttribute('aria-pressed', 'true');
+        await expect(own(page)).toHaveText([/^Halb\s*Zeitstempel, Kopfzeile, JPG\s*4 × 5$/, /^Kaputt/]);
+        await own(page).first().click();
+        await expect(own(page).first()).toHaveAttribute('aria-pressed', 'true');
+        await expect(alert(page)).toHaveCount(0);
+        await row(page, 'Kaputt').click();
+        await expect(alert(page)).toContainText('Das Logo fehlt');
     });
 });
 
@@ -482,4 +499,75 @@ test('the dialog fits into a narrow window', async ({ page }) => {
     const inside = await dialog(page).evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(inside).toBeLessThanOrEqual(0);
     await expect(button(page, 'Fertig')).toBeInViewport();
+});
+
+test('nothing else can be started while a template is being saved, and the focus stays', async ({ page }) => {
+    await open(page);
+    await field(page).click();
+    await saveAs(page, 'Eins');
+    await expect(own(page)).toHaveCount(1);
+    // Storage that takes a while
+    await page.evaluate(() => {
+        const { open: real } = IDBFactory.prototype;
+        IDBFactory.prototype.open = function (...args) {
+            const request = real.apply(this, args);
+            const proxy = { result: null as unknown, error: null, onsuccess: () => {}, onerror: () => {} };
+            request.onsuccess = () =>
+                setTimeout(() => {
+                    proxy.result = request.result;
+                    proxy.onsuccess();
+                }, 700);
+            return proxy as unknown as IDBOpenDBRequest;
+        };
+    });
+    await nameField(page).fill('Zwei');
+    await button(page, 'Sichern').click();
+    for (const name of ['Importieren', 'Exportieren', 'Vorlage Eins löschen', 'Sichern'])
+        await expect(button(page, name)).toBeDisabled();
+    await expect(row(page, 'Dicht')).toHaveAttribute('aria-disabled', 'true');
+    await row(page, 'Dicht').click({ force: true });
+    await button(page, 'Vorlage Eins löschen').click({ force: true });
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await button(page, 'Sichern').focus();
+    await expect(button(page, 'Sichern')).toBeFocused();
+    await expect(status(page)).toHaveText('Vorlage Zwei gesichert');
+    await expect(button(page, 'Sichern')).toBeFocused();
+    await expect(row(page, 'Zwei')).toHaveAttribute('aria-pressed', 'true');
+    await expect(button(page, 'Importieren')).toBeEnabled();
+});
+
+test('an image saved right after a template was chosen has its logo', async ({ page }) => {
+    await open(page);
+    await chooseLogo(page);
+    await field(page).click();
+    await saveAs(page, 'Mit Logo');
+    await row(page, 'Standard').click();
+    // Reading a picture takes a while
+    await page.evaluate(() => {
+        const { decode } = HTMLImageElement.prototype;
+        HTMLImageElement.prototype.decode = async function () {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            return decode.call(this);
+        };
+    });
+    await row(page, 'Mit Logo').click();
+    await close(page);
+    expect(await pink(page)).toBe(false);
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Diese Videovorschau speichern' }).click(),
+    ]);
+    const found = await page.evaluate(
+        async (bytes) => {
+            const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+            ctx.drawImage(image, 0, 0);
+            const { data } = ctx.getImageData(0, 0, image.width, image.height);
+            for (let i = 0; i < data.length; i += 4)
+                if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! > 200) return true;
+            return false;
+        },
+        [...readFileSync(await file.path())]
+    );
+    expect(found).toBe(true);
 });

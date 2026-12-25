@@ -25,6 +25,13 @@ vi.mock('../../src/engine/client', () => ({ createEngine: () => engine }));
 vi.mock('../../src/draw/thumbnail', () => ({ THUMBNAIL: { width: 1, height: 1 }, thumbnail: () => 'x' }));
 vi.mock('../../src/draw/export', () => ({ exportSheet: (...args: unknown[]) => exportSheet(...args) }));
 
+/** Finishes the picture that is being read */
+let imported: () => void;
+vi.mock('../../src/files/image', async (original) => ({
+    ...(await original<object>()),
+    importImage: (blob: Blob) => new Promise((resolve) => (imported = () => resolve(blob))),
+}));
+
 type Store = typeof import('../../src/store/videos');
 let videos: ReturnType<Store['useVideos']>;
 let saving: ReturnType<(typeof import('../../src/store/save'))['useSave']>;
@@ -145,4 +152,47 @@ test('an export has its own copies of the pictures that are switched on, and clo
     await put('logo', 3);
     await saved();
     expect(closed).toEqual([2, 2, 3]);
+});
+
+test('waits for a picture that is still being read, with the settings that belong to it', async () => {
+    vi.stubGlobal('createImageBitmap', async ({ size }: Blob) => ({ size, close() {} }));
+    const store = (await import('../../src/store/pictures')).usePictures();
+    await open();
+    change({ logo: true });
+    store.use('logo', new Blob(['xxx']));
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(exportSheet).not.toHaveBeenCalled();
+    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'frames', done: 0, count: 20 });
+    change({ cols: 3, logo: false });
+    imported();
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    const [, video, s, assets] = exportSheet.mock.lastCall as [unknown, Video, Settings, unknown];
+    expect(s).toMatchObject({ cols: 3, logo: false });
+    expect(assets).toMatchObject({ logo: null });
+    // The frames belong to the new grid, too
+    expect(Object.keys(video.overrides).length % 15).toBe(0);
+
+    change({ logo: true });
+    store.use('logo', new Blob(['xxxx']));
+    const second = saving.save();
+    await vi.advanceTimersByTimeAsync(0);
+    imported();
+    await vi.advanceTimersByTimeAsync(1000);
+    await second;
+    expect(exportSheet.mock.lastCall![3]).toMatchObject({ logo: { size: 4 } });
+});
+
+test('can be cancelled while a picture is being read', async () => {
+    const store = (await import('../../src/store/pictures')).usePictures();
+    await open();
+    change({ logo: true });
+    store.use('logo', new Blob(['xxx']));
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(0);
+    saving.cancel();
+    await done;
+    expect(saving.state.value).toEqual({ kind: 'cancelled', written: 0 });
+    expect(exportSheet).not.toHaveBeenCalled();
 });

@@ -131,6 +131,8 @@ test('every error of a picture has its texts', () => {
     const codes: Record<ImageErrorCode, true> = { unreadable: true, tooLarge: true };
     for (const code of Object.keys(codes))
         for (const part of ['title', 'text']) expect(de).toHaveProperty([`image.error.${code}.${part}`]);
+    for (const key of ['image', 'logo'])
+        for (const part of ['title', 'text']) expect(de).toHaveProperty([`image.lost.${key}.${part}`]);
 });
 
 test('every error of a template has its texts', () => {

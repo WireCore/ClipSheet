@@ -20,6 +20,8 @@ const pictures = shallowReactive<Record<PictureKey, Picture | null>>({ image: nu
 const reading = reactive({ image: false, logo: false });
 /** Why the last chosen file was not taken */
 const errors = reactive<Record<PictureKey, ImageErrorCode | null>>({ image: null, logo: null });
+/** The stored picture, or the one of the chosen template, could not be read */
+const lost = reactive({ image: false, logo: false });
 /** Only the last choice counts, however long the ones before it take */
 const requests = { image: 0, logo: 0 };
 
@@ -31,22 +33,25 @@ function put(key: PictureKey, picture: Picture | null) {
 /** What is being read; never rejects */
 const jobs = { image: Promise.resolve(false), logo: Promise.resolve(false) };
 
-/** Takes the picture that `source` gives, unless there is none, or something newer comes first */
-function read(key: PictureKey, source: unknown, name: string | null): Promise<boolean> {
+/** Takes the picture that `source` gives, unless there is none, or something newer comes first. `name`: of a file */
+function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: string | null): Promise<boolean> {
     const request = ++requests[key];
     reading[key] = true;
     errors[key] = null;
+    lost[key] = false;
     const job = async () => {
         try {
             const file = await source;
-            if (!(file instanceof Blob)) return false;
+            if (!file) return false;
             const blob = await importImage(file);
             const bitmap = await createImageBitmap(blob);
             if (request === requests[key]) put(key, { name, blob, bitmap });
             else bitmap.close();
             return request === requests[key];
         } catch (error) {
-            if (request === requests[key]) errors[key] = error instanceof ImageError ? error.code : 'unreadable';
+            if (request !== requests[key]) return false;
+            if (name === null) lost[key] = true;
+            else errors[key] = error instanceof ImageError ? error.code : 'unreadable';
             return false;
         } finally {
             if (request === requests[key]) reading[key] = false;
@@ -78,6 +83,7 @@ function drop(key: PictureKey) {
     requests[key]++;
     reading[key] = false;
     errors[key] = null;
+    lost[key] = false;
     put(key, null);
 }
 
@@ -87,25 +93,23 @@ function remove(key: PictureKey) {
 }
 
 /** The picture of a template */
-function use(key: PictureKey, blob: Blob | null) {
+function use(key: PictureKey, blob: Blob) {
     drop(key);
-    if (blob) void read(key, blob, null);
-    keep(key, blob ?? undefined);
+    void read(key, blob, null);
+    keep(key, blob);
 }
 
 /** Brings back the stored pictures */
 function restore() {
-    for (const key of ['image', 'logo'] as const)
-        void read(
-            key,
-            kvGet(key).catch(() => undefined),
-            null
-        );
+    for (const key of ['image', 'logo'] as const) void read(key, kvGet<Blob>(key), null);
 }
 
 /** Resolves when no picture is being read */
-const settled = () => Promise.all([jobs.image, jobs.logo]);
+async function settled() {
+    // Meanwhile another one can have been chosen
+    while (reading.image || reading.logo) await Promise.all([jobs.image, jobs.logo]);
+}
 
 export function usePictures() {
-    return { pictures, reading, errors, choose, remove, use, restore, settled };
+    return { pictures, reading, errors, lost, choose, remove, use, restore, settled };
 }

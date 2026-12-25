@@ -20,6 +20,7 @@ import { useSettings } from '../../store/settings';
 import { useTemplates } from '../../store/templates';
 import { describe } from '../describe';
 import { Bookmark, Down, Download, Trash, Upload } from '../icons';
+import LostPictures from '../LostPictures.vue';
 
 const { presetId } = useSettings();
 const { own, title, load, save, choose, remove, exportCurrent, importFile } = useTemplates();
@@ -48,6 +49,8 @@ const nameMissing = ref(false);
 const error = ref('');
 const status = ref('');
 const busy = ref<'save' | 'import' | 'export' | 'remove' | null>(null);
+/** For everything that has to wait. What can have the focus then gets `aria-disabled`, which does not take it away. */
+const locked = computed(() => (busy.value ? true : undefined));
 watch(open, (now) => {
     if (!now) return;
     name.value = error.value = status.value = '';
@@ -73,6 +76,7 @@ async function run(kind: NonNullable<typeof busy.value>, done: string, job: () =
 }
 
 function saveCurrent() {
+    if (busy.value) return;
     const wanted = cleanName(name.value);
     nameMissing.value = !wanted;
     if (!wanted) return;
@@ -87,6 +91,7 @@ const content = ref<HTMLElement>();
 const rows = () => [...content.value!.querySelectorAll<HTMLElement>('[data-row]')];
 /** The focused button disappears with its template: the one that takes its place gets the focus, or the last one */
 async function removeOne(id: string, label: string) {
+    if (busy.value) return;
     const sure = await confirm({
         title: t('template.deleteAsk', { name: label }),
         confirmLabel: t('template.deleteConfirm'),
@@ -103,15 +108,17 @@ async function removeOne(id: string, label: string) {
         return label;
     });
 }
+const focusName = () => content.value?.querySelector('input')?.focus();
 function dismiss() {
     error.value = '';
-    content.value?.querySelector('input')?.focus();
+    focusName();
 }
+const field = ref<HTMLElement>();
 </script>
 
 <template>
     <Dialog v-model:open="open">
-        <div class="flex flex-col gap-1.5">
+        <div ref="field" class="flex flex-col gap-1.5">
             <span id="template-label" class="text-[13px] font-medium">{{ t('editor.template') }}</span>
             <DialogTrigger>
                 <button
@@ -125,6 +132,7 @@ function dismiss() {
                 </button>
             </DialogTrigger>
         </div>
+        <LostPictures @dismiss="field?.querySelector('button')?.focus()" />
         <DialogContent
             :title="t('template.title')"
             title-position="header"
@@ -149,8 +157,9 @@ function dismiss() {
                                     type="button"
                                     :data-row="row.id"
                                     :aria-pressed="presetId === row.id"
-                                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-xl border border-line-2 px-3 py-[9px] text-start hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-pressed:border-fg"
-                                    @click="choose(row.id)"
+                                    :aria-disabled="locked"
+                                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-xl border border-line-2 px-3 py-[9px] text-start hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:cursor-wait aria-disabled:opacity-60 aria-pressed:border-fg"
+                                    @click="locked || choose(row.id)"
                                 >
                                     <span
                                         aria-hidden="true"
@@ -178,6 +187,8 @@ function dismiss() {
                                     :icon="Trash"
                                     :label="t('template.delete', { name: row.name })"
                                     variant="text"
+                                    :aria-disabled="locked"
+                                    class="aria-disabled:cursor-wait aria-disabled:opacity-60"
                                     @click="removeOne(row.id, row.name)"
                                 />
                             </li>
@@ -196,11 +207,17 @@ function dismiss() {
                             autocomplete="off"
                             class="min-w-0 flex-1"
                         />
-                        <Button type="submit" variant="outline" :loading="busy === 'save'">
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            :loading="busy === 'save'"
+                            :disabled="locked && busy !== 'save'"
+                        >
                             {{ t('template.keep') }}
                         </Button>
                     </form>
                 </Field>
+                <LostPictures @dismiss="focusName" />
                 <Alert
                     v-if="error"
                     status="danger"
@@ -220,6 +237,7 @@ function dismiss() {
                                 size="sm"
                                 :leading-icon="Upload"
                                 :loading="busy === 'import'"
+                                :disabled="locked && busy !== 'import'"
                                 @click="run('import', 'template.imported', importFile)"
                             >
                                 {{ t('template.import') }}
@@ -229,6 +247,7 @@ function dismiss() {
                                 size="sm"
                                 :leading-icon="Download"
                                 :loading="busy === 'export'"
+                                :disabled="locked && busy !== 'export'"
                                 @click="run('export', 'template.exported', exportCurrent)"
                             >
                                 {{ t('template.export') }}

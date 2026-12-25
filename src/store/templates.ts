@@ -2,7 +2,15 @@ import { computed, shallowRef } from 'vue';
 import { safeName } from '../core/filename';
 import { PRESETS } from '../core/presets';
 import { parseSettings } from '../core/settings';
-import { exportTemplate, freeTitle, importTemplate, newId, parseTemplate, type Template } from '../core/templates';
+import {
+    complete,
+    exportTemplate,
+    freeTitle,
+    importTemplate,
+    newId,
+    parseTemplate,
+    type Template,
+} from '../core/templates';
 import { pickTemplate } from '../files/intake';
 import { download } from '../files/output';
 import { t } from '../i18n';
@@ -49,25 +57,50 @@ async function add(template: Template): Promise<Template> {
     return added;
 }
 
-/** A copy of the current settings with the pictures that they show */
-async function snapshot(name: string): Promise<Template> {
-    const copy = parseSettings(settings);
-    await settled();
-    const picture = (key: 'image' | 'logo') => (copy[key] && pictures[key]?.blob) || null;
-    return { id: newId(), name, settings: copy, image: picture('image'), logo: picture('logo') };
+/** A copy of the current settings with the pictures that they show; both only fit together after `settled` */
+function snapshot(name: string): Template {
+    const picture = (key: 'image' | 'logo') => (settings[key] && pictures[key]?.blob) || null;
+    return complete({
+        id: newId(),
+        name,
+        settings: parseSettings(settings),
+        image: picture('image'),
+        logo: picture('logo'),
+    });
 }
+
+let saving = false;
 
 async function save(name: string): Promise<string> {
-    const added = await add(await snapshot(name));
-    presetId.value = added.id;
-    return added.name;
+    saving = true;
+    try {
+        await settled();
+        const copy = snapshot(name);
+        const before = presetId.value;
+        const added = await add(copy);
+        // The dialog can be closed by now, and the settings changed
+        const now = snapshot(name);
+        const same =
+            now.image === copy.image &&
+            now.logo === copy.logo &&
+            JSON.stringify(now.settings) === JSON.stringify(copy.settings);
+        if (same && presetId.value === before) presetId.value = added.id;
+        return added.name;
+    } finally {
+        saving = false;
+    }
 }
 
+/** Does nothing during `save`, which would otherwise store something else than the user saw */
 function choose(id: string) {
+    if (saving) return;
     const template = own.value.find((one) => one.id === id);
     apply(id, template?.settings);
     // Pictures that are switched off stay as they are, like with the built-in templates
-    for (const key of ['image', 'logo'] as const) if (template?.settings[key]) use(key, template[key]);
+    for (const key of ['image', 'logo'] as const) {
+        const picture = template?.settings[key] && template[key];
+        if (picture) use(key, picture);
+    }
 }
 
 async function remove(id: string) {
@@ -78,7 +111,11 @@ async function remove(id: string) {
 
 /** Writes what is chosen, or the current settings if they are the user's own; gives back the name */
 async function exportCurrent(): Promise<string> {
-    const template = await snapshot(title.value);
+    let template = own.value.find((one) => one.id === presetId.value);
+    if (!template) {
+        await settled();
+        template = snapshot(title.value);
+    }
     const json = await exportTemplate(template);
     void download(`${safeName(`clipsheet-${template.name}`)}.json`, new Blob([json], { type: 'application/json' }));
     return template.name;

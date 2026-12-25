@@ -3,6 +3,7 @@ import { nameParts, outputName, safeName, withSuffix } from '../core/filename';
 import type { Settings } from '../core/settings';
 import { exportSheet } from '../draw/export';
 import type { Assets } from '../draw/sheet';
+import { abortable } from '../engine/abortable';
 import { ReadError } from '../engine/types';
 import { Output } from '../files/output';
 import { usePictures } from './pictures';
@@ -18,7 +19,7 @@ type SaveState =
 
 const { settings } = useSettings();
 const { list, current } = useVideos();
-const { pictures } = usePictures();
+const { pictures, settled } = usePictures();
 
 const state = ref<SaveState | null>(null);
 /** Kept in memory only */
@@ -97,26 +98,31 @@ async function save(): Promise<void> {
     const video = current.value;
     if (busy || !video?.info || video.error) return;
     busy = true;
-    // Changes from now on are for the next image
-    const v: Video = { ...video, overrides: usedTimes() ?? { ...video.overrides } };
-    const s = structuredClone(toRaw(settings));
-    const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
     const beside = place.value === 'beside';
-    s.target = beside ? 'beside' : 'folder';
     const own = (controller = new AbortController());
     let written = 0;
     let errorKey = writeError;
     try {
-        let target = beside ? v.folder : folder.value;
+        let target = beside ? video.folder : folder.value;
         if (place.value === 'folder') target ??= await chooseFolder();
         if (!target && place.value !== 'download') return;
         if (target && (await target.requestPermission({ mode: 'readwrite' })) !== 'granted')
             throw new DOMException('', 'NotAllowedError');
 
         const running = (unit: 'frames' | 'files', done: number, count: number) =>
-            (state.value = { kind: 'running', video: v.file.name, unit, done, count });
+            (state.value = { kind: 'running', video: video.file.name, unit, done, count });
+        running('frames', 0, settings.cols * settings.rows);
+        await abortable(settled(), own.signal);
+
+        // All at once, so that it fits together. Changes from now on are for the next image.
+        const times = current.value === video ? usedTimes() : null;
+        const v: Video = { ...video, overrides: times ?? { ...video.overrides } };
+        const s = structuredClone(toRaw(settings));
+        s.target = beside ? 'beside' : 'folder';
+        const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
         const progress = (done: number) => running('frames', done, s.cols * s.rows);
         progress(0);
+
         errorKey = (error) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
         const { sheet, singles } = await withAssets(blobs, (assets) =>
             holdEngine(() => exportSheet(engine, v, s, assets, progress, own.signal))
@@ -138,7 +144,7 @@ async function save(): Promise<void> {
     } catch (error) {
         state.value = own.signal.aborted
             ? { kind: 'cancelled', written }
-            : { kind: 'failed', error: errorKey(error), video: v.file.name, written };
+            : { kind: 'failed', error: errorKey(error), video: video.file.name, written };
     } finally {
         busy = false;
     }

@@ -60,13 +60,25 @@ test('refuses foreign files and other versions', async () => {
         await expect(importTemplate(file({ ...good, version }))).rejects.toMatchObject({ code: 'version' });
 });
 
-test('refuses files over 20 MB without reading them, and never writes one', async () => {
-    const text = vi.fn();
-    const big = Object.assign(new Blob([new Uint8Array(20 * 1024 * 1024 + 1)]), { text });
-    await expect(importTemplate(big)).rejects.toMatchObject({ code: 'tooLarge' });
-    expect(text).not.toHaveBeenCalled();
+test('refuses files over 100 MB without reading them, and never writes one', async () => {
+    const read = vi.fn();
+    // Only says that it is so large
+    const huge = (size: number) =>
+        Object.defineProperties(new Blob(), {
+            size: { value: size },
+            text: { value: read },
+            arrayBuffer: { value: read },
+        });
+    await expect(importTemplate(huge(100 * 1024 * 1024 + 1))).rejects.toMatchObject({ code: 'tooLarge' });
+    // In base64, 3 bytes take 4
+    await expect(exportTemplate(template({ logo: huge(75 * 1024 * 1024) }))).rejects.toMatchObject({ code: 'export' });
+    expect(read).not.toHaveBeenCalled();
+});
+
+test('a large photo is no problem', async () => {
     const logo = new Blob([new Uint8Array(16 * 1024 * 1024)]);
-    await expect(exportTemplate(template({ logo }))).rejects.toMatchObject({ code: 'export' });
+    const back = await importTemplate(file(await exportTemplate(template({ logo }))));
+    expect(back.logo!.size).toBe(logo.size);
 });
 
 test('refuses damaged pictures', async () => {
@@ -90,6 +102,9 @@ test('imported and stored values are checked', async () => {
         image: null,
         logo: expect.any(Blob),
     });
+    // Without a picture there is nothing to show
+    expect(parseTemplate('id', { name: 'A', settings: { logo: true, image: true } })!.settings).toEqual(DEFAULTS);
+    expect((await importTemplate(file({ ...good, settings: { logo: true } }))).settings).toEqual(DEFAULTS);
     for (const raw of [undefined, null, 5, [], {}, { name: '' }]) expect(parseTemplate('id', raw)).toBeNull();
 });
 

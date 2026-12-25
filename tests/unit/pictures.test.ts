@@ -105,7 +105,7 @@ test('keeps a picture without its name and brings it back', async () => {
     store.remove('logo');
     expect(kv.set).toHaveBeenLastCalledWith('logo', undefined);
 
-    kv.get.mockImplementation(async (key) => (key === 'logo' ? blob(3) : 'no picture'));
+    kv.get.mockImplementation(async (key) => (key === 'logo' ? blob(3) : undefined));
     store.restore();
     await tick();
     expect(store.reading).toEqual({ image: false, logo: true });
@@ -131,12 +131,13 @@ test('a stored picture never replaces a newer choice', async () => {
     expect(store.reading.logo).toBe(false);
 });
 
-test('storage that fails is ignored, and an older picture does not come back', async () => {
+test('storage that fails is reported as a lost picture, and an older picture does not come back', async () => {
     kv.get.mockRejectedValue(new Error('none'));
     store.restore();
     await tick();
     expect(store.reading).toEqual({ image: false, logo: false });
     expect(store.errors).toEqual({ image: null, logo: null });
+    expect(store.lost).toEqual({ image: true, logo: true });
     kv.set.mockRejectedValueOnce(new Error('full'));
     await choose('a.png');
     imports[0]!.resolve(blob(1));
@@ -159,9 +160,11 @@ test('a picture of a template replaces the one before, even when it cannot be re
     await tick();
     expect(done).toBe(true);
     expect(store.pictures.logo).toBeNull();
-    expect(store.errors.logo).toBe('unreadable');
-    store.use('logo', null);
+    // Not as an error of a file that the user has just chosen
     expect(store.errors.logo).toBeNull();
+    expect(store.lost).toEqual({ image: false, logo: true });
+    store.remove('logo');
+    expect(store.lost.logo).toBe(false);
 });
 
 test('another picture means settings of the user', async () => {
@@ -175,4 +178,20 @@ test('another picture means settings of the user', async () => {
         await tick();
         expect(presetId.value).toBeNull();
     }
+});
+
+test('waits for the last picture, also when it replaces one that was being read', async () => {
+    store.use('logo', blob(1));
+    let done = false;
+    void store.settled().then(() => (done = true));
+    await tick();
+    store.use('logo', blob(2));
+    await tick();
+    imports[0]!.resolve(blob(1));
+    await tick();
+    expect(done).toBe(false);
+    imports[1]!.resolve(blob(2));
+    await tick();
+    expect(done).toBe(true);
+    expect(store.pictures.logo).toMatchObject({ bitmap: { size: 2 } });
 });
