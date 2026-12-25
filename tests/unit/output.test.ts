@@ -28,8 +28,6 @@ class Folder {
         return {
             kind: 'file',
             name: entry.name,
-            entry,
-            isSameEntry: async (other: { entry?: unknown }) => other.entry === entry,
             createWritable: async () => {
                 let text = '';
                 const check = (step: string) => {
@@ -136,8 +134,8 @@ describe.each(['number', 'overwrite'] as const)('names that only the folder find
     test('a file that appears after the list was read', async () => {
         folder.listed = () => folder.put('late.jpg', 'other');
         const out = output({ existing });
-        expect(await out.write('late.jpg', [], file('new'))).toBe(over ? 'late.jpg' : 'late_2.jpg');
-        expect(folder.files()['late.jpg']).toBe(over ? 'new' : 'other');
+        expect(await out.write('late.jpg', [], file('new'))).toBe('late_2.jpg');
+        expect(folder.files()['late.jpg']).toBe('other');
         folder.fail = 'write';
         folder.listed = () => folder.put('later.jpg', 'other');
         await expect(out.write('later.jpg', [], file('new'))).rejects.toThrow(DOMException);
@@ -154,6 +152,68 @@ describe.each(['number', 'overwrite'] as const)('names that only the folder find
         expect(await out.write('x0.jpg', [], file('4'))).toBe('x0_2.jpg');
         expect(folder.files()).toMatchObject({ 'σς.jpg': '1', 'ΣΣ_2.jpg': '2', 'xo.jpg': '3', 'x0_2.jpg': '4' });
     });
+});
+
+/** Full case folding as on macOS, where ẞ, ß and ss are the same, and so are Greek letters with their accents apart */
+const macos = (name: string) => name.normalize('NFD').toLowerCase().toUpperCase().toLowerCase().normalize('NFD');
+
+describe('overwriting on macOS', () => {
+    beforeEach(() => {
+        folder.fold = macos;
+    });
+
+    test.each([
+        ['STRAẞE', 'Straße'],
+        ['Straße', 'STRAẞE'],
+        ['ΐ', 'Ϊ́'],
+    ])('%s and %s of one run are two files', async (first, second) => {
+        expect(macos(first)).toBe(macos(second));
+        folder.put(`${first}.jpg`, 'old');
+        const out = output({ existing: 'overwrite' });
+        expect(await out.write(`${first}.jpg`, [], file('1'))).toBe(`${first}.jpg`);
+        expect(await out.write(`${second}.jpg`, [], file('2'))).toBe(`${second}_2.jpg`);
+        expect(folder.files()).toEqual({ [`${first}.jpg`]: '1', [`${second}_2.jpg`]: '2' });
+    });
+
+    test.each([
+        ['STRAẞE', 'Straße'],
+        ['Straße', 'STRAẞE'],
+    ])('also in the folders %s and %s, which are one', async (first, second) => {
+        folder.entries.set(macos('Straße'), new Folder('Straße'));
+        (folder.entries.get(macos('Straße')) as Folder).fold = macos;
+        const out = output({ existing: 'overwrite' });
+        expect(await out.write('a.jpg', [first], file('1'))).toBe('a.jpg');
+        expect(await out.write('a.jpg', [second], file('2'))).toBe('a_2.jpg');
+        expect(folder.files()).toEqual({ Straße: { 'a.jpg': '1', 'a_2.jpg': '2' } });
+    });
+});
+
+test('an existing file is overwritten once in a run', async () => {
+    folder.put('A.jpg', 'old');
+    const out = output({ existing: 'overwrite' });
+    folder.fail = 'write';
+    await expect(out.write('a.jpg', [], file('0'))).rejects.toThrow(DOMException);
+    folder.fail = null;
+    // The failure left it as it was
+    expect(await out.write('a.jpg', [], file('1'))).toBe('A.jpg');
+    expect(await out.write('a.jpg', [], file('2'))).toBe('a_2.jpg');
+    expect(folder.files()).toEqual({ 'A.jpg': '1', 'a_2.jpg': '2' });
+    // In each folder
+    for (const name of ['x', 'y']) {
+        const sub = new Folder(name);
+        sub.put('a.jpg', 'old');
+        folder.entries.set(folder.fold(name), sub);
+        expect(await out.write('a.jpg', [name], file(name))).toBe('a.jpg');
+        expect(sub.files()).toEqual({ 'a.jpg': name });
+    }
+});
+
+test('a file that another program wrote during the run is kept', async () => {
+    const out = output({ existing: 'overwrite' });
+    await out.write('a.jpg', [], file('1'));
+    folder.put('b.jpg', 'other');
+    expect(await out.write('b.jpg', [], file('2'))).toBe('b_2.jpg');
+    expect(folder.files()).toEqual({ 'a.jpg': '1', 'b.jpg': 'other', 'b_2.jpg': '2' });
 });
 
 test('a folder that tells case apart keeps both files', async () => {

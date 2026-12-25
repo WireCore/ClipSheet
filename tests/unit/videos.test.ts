@@ -388,3 +388,17 @@ test('gives the times of the preview only while they belong to the video and the
     videos.current.value = videos.list.value[1]!;
     expect(await usedTimes()).toBeNull();
 });
+
+test('a frame is read again when only the search for a replacement changes', async () => {
+    change({ cols: 1, rows: 1 });
+    await open();
+    expect(last().request).toMatchObject({ times: [50] });
+    const before = last().request!.reach;
+    // The same at both ends, so the time stays
+    change({ skipStart: 20, skipEnd: 20 });
+    const { usedTimes } = await import('../../src/store/videos');
+    expect(usedTimes()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(last().request).toMatchObject({ times: [50] });
+    expect(last().request!.reach).toBeLessThan(before);
+});

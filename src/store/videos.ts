@@ -54,11 +54,11 @@ const wanted = computed<Wanted | null>(() => {
     if (!video?.info || video.error) return null;
     const zoom = Math.min(1, PREVIEW_SIZE / Math.max(video.info.width, video.info.height));
     const request = frameRequest(video.info, settings, video.overrides, zoom);
-    const { times, fixed, avoidBlank } = request;
+    const { times, fixed, avoidBlank, reach } = request;
     return {
         ...request,
         video: video.id,
-        keys: times.map((time, i) => `${fixed[i] ? 'fixed' : avoidBlank} ${time}`),
+        keys: times.map((time, i) => `${fixed[i] ? 'fixed' : avoidBlank && reach} ${time}`),
     };
 });
 /** The last request whose frames are all there */
