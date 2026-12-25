@@ -19,7 +19,7 @@ export interface Layout {
 }
 
 /** The width at which the pixel values of the settings are meant */
-const BASE_WIDTH = 820;
+export const BASE_WIDTH = 820;
 const HEADER_GAP = 12;
 const MAX_SIDE = 16384;
 const MAX_PIXELS = 268_000_000;

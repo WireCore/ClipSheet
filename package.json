@@ -21,6 +21,12 @@
         "guard": "sh tools/guard.sh"
     },
     "dependencies": {
+        "@fontsource-variable/jetbrains-mono": "5.3.1",
+        "@fontsource-variable/noto-sans": "5.3.1",
+        "@fontsource-variable/noto-sans-arabic": "5.3.1",
+        "@fontsource-variable/oswald": "5.3.1",
+        "@fontsource-variable/schibsted-grotesk": "5.3.1",
+        "@fontsource-variable/source-serif-4": "5.3.2",
         "@wirecore/wirelayer-vue": "0.21.2",
         "mediabunny": "1.66.8",
         "vue": "3.5.48"

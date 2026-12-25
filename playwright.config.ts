@@ -5,6 +5,8 @@ const external = process.env.BASE_URL?.replace(/\/?$/, '/');
 
 export default defineConfig({
     testDir: 'tests/e2e',
+    // Without a system in the name: they are made and compared only in the Playwright container
+    snapshotPathTemplate: '{testDir}/golden/{arg}{ext}',
     workers: 1,
     forbidOnly: !!process.env.CI,
     use: { baseURL: external ?? 'http://localhost:4173/' },
