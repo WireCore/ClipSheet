@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { bytes, clock } from '../../src/core/format';
+
+describe('clock', () => {
+    it('writes HH:MM:SS, rounded down', () => {
+        expect(clock(2832)).toBe('00:47:12');
+        expect(clock(59.999)).toBe('00:00:59');
+        expect(clock(100 * 3600 + 61)).toBe('100:01:01');
+        expect(clock(-1)).toBe('00:00:00');
+        expect(clock(NaN)).toBe('00:00:00');
+    });
+});
+
+describe('bytes', () => {
+    it('uses decimal units and the locale', () => {
+        expect(bytes(2.8e9, 'de')).toBe('2,8 GB');
+        expect(bytes(96e6, 'de')).toBe('96 MB');
+        expect(bytes(5e6, 'en')).toBe('5.0 MB');
+        expect(bytes(410_000, 'en')).toBe('410 kB');
+        expect(bytes(500, 'en')).toBe('0.5 kB');
+        expect(bytes(1.5e12, 'en')).toBe('1,500 GB');
+    });
+
+    it('rounds up into the next unit', () => {
+        expect(bytes(999_700_000, 'en')).toBe('1.0 GB');
+        expect(bytes(9_960_000, 'en')).toBe('10 MB');
+    });
+});
