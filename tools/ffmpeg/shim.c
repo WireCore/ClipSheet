@@ -537,8 +537,8 @@ static uint8_t *to_rgba(int width, int height)
  * Returns the frame at `seconds` after the start of the video as RGBA, scaled to exactly width x height and not
  * rotated. Times past the end give the last frame. The pointer is valid until the next cs_frame, cs_open or cs_close.
  * Times in ascending order are the fastest. An AVI without an index is then read once or twice in total if FFmpeg can
- * tell its keyframes, i.e. for MPEG-4. With other codecs each frame is searched anew, and the cost of that depends on
- * the distance between keyframes, not on the size of the file.
+ * tell its keyframes, i.e. for MPEG-4. With other codecs each frame more than SHORT_STEP after the one before is searched
+ * anew, and the cost of that depends on the distance between keyframes, not on the size of the file.
  * Returns 0 if there is no frame. Module.readError tells whether Module.read threw, cs_error whether memory ran out.
  */
 EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
