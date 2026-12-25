@@ -33,8 +33,10 @@ function dismiss() {
             <Picture class="text-muted" />
             <span role="status" class="flex min-w-0 flex-1 text-[13px]">
                 <template v-if="reading[picture]">{{ t('image.reading') }}</template>
-                <span v-else-if="current" dir="ltr" class="truncate" :title="current.name">{{ current.name }}</span>
-                <template v-else>{{ t('image.none') }}</template>
+                <span v-else-if="current?.name" dir="ltr" class="truncate" :title="current.name">{{
+                    current.name
+                }}</span>
+                <template v-else>{{ t(current ? 'image.stored' : 'image.none') }}</template>
             </span>
             <div class="flex shrink-0 items-center">
                 <Button data-choose variant="text" size="sm" @click="choose(picture)">

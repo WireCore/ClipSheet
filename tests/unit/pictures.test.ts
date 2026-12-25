@@ -3,6 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 /** The imports that are running, to be finished in any order */
 let imports: { resolve: (blob: Blob) => void; reject: (error: unknown) => void }[];
 const picked = vi.fn<() => Promise<File | undefined>>();
+const kv = { get: vi.fn(), set: vi.fn() };
+vi.mock('../../src/store/kv', () => ({
+    kvGet: (key: string) => kv.get(key),
+    kvSet: (key: string, value: unknown) => kv.set(key, value),
+}));
 vi.mock('../../src/files/intake', () => ({ pickImage: () => picked() }));
 vi.mock('../../src/files/image', async (original) => ({
     ...(await original<object>()),
@@ -16,6 +21,8 @@ beforeEach(async () => {
     vi.resetModules();
     imports = [];
     close.mockClear();
+    kv.get.mockReset().mockResolvedValue(undefined);
+    kv.set.mockReset().mockResolvedValue(undefined);
     vi.stubGlobal('createImageBitmap', async (blob: Blob) => ({ size: blob.size, close: () => close(blob.size) }));
     store = (await import('../../src/store/pictures')).usePictures();
     ({ ImageError } = await import('../../src/files/image'));
@@ -86,4 +93,86 @@ test('an error leaves the old picture, and cancelling changes nothing', async ()
     expect(close).not.toHaveBeenCalled();
     await choose('c.png');
     expect(store.errors.logo).toBeNull();
+});
+
+test('keeps a picture without its name and brings it back', async () => {
+    await choose('Secret.png');
+    expect(kv.set).not.toHaveBeenCalled();
+    imports[0]!.resolve(blob(1));
+    await tick();
+    expect(kv.set.mock.calls).toEqual([['logo', expect.any(Blob)]]);
+    expect(kv.set.mock.calls[0]![1]).not.toBeInstanceOf(File);
+    store.remove('logo');
+    expect(kv.set).toHaveBeenLastCalledWith('logo', undefined);
+
+    kv.get.mockImplementation(async (key) => (key === 'logo' ? blob(3) : 'no picture'));
+    store.restore();
+    await tick();
+    expect(store.reading).toEqual({ image: false, logo: true });
+    imports[1]!.resolve(blob(3));
+    await tick();
+    expect(store.pictures.logo).toMatchObject({ name: null, bitmap: { size: 3 } });
+    expect(store.pictures.image).toBeNull();
+    expect(kv.set).toHaveBeenCalledTimes(2);
+});
+
+test('a stored picture never replaces a newer choice', async () => {
+    let answer!: (value: Blob) => void;
+    kv.get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    store.restore();
+    await choose('new.png');
+    imports[0]!.resolve(blob(2));
+    await tick();
+    answer(blob(1));
+    await tick();
+    imports[1]?.resolve(blob(1));
+    await tick();
+    expect(store.pictures.logo?.name).toBe('new.png');
+    expect(store.reading.logo).toBe(false);
+});
+
+test('storage that fails is ignored, and an older picture does not come back', async () => {
+    kv.get.mockRejectedValue(new Error('none'));
+    store.restore();
+    await tick();
+    expect(store.reading).toEqual({ image: false, logo: false });
+    expect(store.errors).toEqual({ image: null, logo: null });
+    kv.set.mockRejectedValueOnce(new Error('full'));
+    await choose('a.png');
+    imports[0]!.resolve(blob(1));
+    await tick();
+    expect(store.pictures.logo?.name).toBe('a.png');
+    expect(kv.set).toHaveBeenLastCalledWith('logo', undefined);
+});
+
+test('a picture of a template replaces the one before, even when it cannot be read', async () => {
+    await choose('a.png');
+    imports[0]!.resolve(blob(1));
+    await tick();
+    store.use('logo', blob(2));
+    expect(store.pictures.logo).toBeNull();
+    let done = false;
+    void store.settled().then(() => (done = true));
+    await tick();
+    expect(done).toBe(false);
+    imports[1]!.reject(new ImageError('unreadable'));
+    await tick();
+    expect(done).toBe(true);
+    expect(store.pictures.logo).toBeNull();
+    expect(store.errors.logo).toBe('unreadable');
+    store.use('logo', null);
+    expect(store.errors.logo).toBeNull();
+});
+
+test('another picture means settings of the user', async () => {
+    const { useSettings } = await import('../../src/store/settings');
+    const { settings, presetId } = useSettings();
+    settings.logo = true;
+    for (const step of [() => imports[0]!.resolve(blob(1)), () => store.remove('logo')]) {
+        if (!imports.length) await choose('a.png');
+        presetId.value = 'mine';
+        step();
+        await tick();
+        expect(presetId.value).toBeNull();
+    }
 });

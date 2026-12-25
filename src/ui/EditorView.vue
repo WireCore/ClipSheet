@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Field, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@wirecore/wirelayer-vue';
+import { Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch } from 'vue';
-import { PRESETS } from '../core/presets';
 import { t } from '../i18n';
 import { useSettings } from '../store/settings';
 import { useVideos } from '../store/videos';
+import PresetDialog from './dialogs/PresetDialog.vue';
 import { focusHeading } from './focus';
 import FrameBar from './FrameBar.vue';
 import ModuleNotice from './ModuleNotice.vue';
@@ -17,7 +17,7 @@ import TextTab from './tabs/TextTab.vue';
 import UnreadablePanel from './UnreadablePanel.vue';
 import VideoList from './VideoList.vue';
 
-const { settings, presetId, apply } = useSettings();
+const { settings } = useSettings();
 const { current, times, reading, progress, moduleLoading, move, reset } = useVideos();
 
 const count = computed(() => settings.cols * settings.rows);
@@ -61,8 +61,6 @@ function dismissNotice() {
     noticeDismissed.value = true;
     void focusHeading();
 }
-
-const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`template.${id}`) })));
 </script>
 
 <template>
@@ -113,15 +111,7 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
             class="flex shrink-0 flex-col border-line bg-card max-wide:border-t wide:w-[344px] wide:border-s"
         >
             <div class="flex flex-col gap-4 px-5 py-4 wide:min-h-0 wide:flex-1 wide:overflow-y-auto">
-                <Field :label="t('editor.template')">
-                    <Select
-                        :items="presets"
-                        :model-value="presetId"
-                        :placeholder="t('editor.custom')"
-                        :classes="{ trigger: 'h-11' }"
-                        @update:model-value="(id) => id && apply(id)"
-                    />
-                </Field>
+                <PresetDialog />
                 <Tabs default-value="grid" :label="t('editor.settings')">
                     <TabsList class="justify-between gap-2!">
                         <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>

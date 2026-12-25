@@ -235,8 +235,9 @@ test('a text in the header becomes free when the header is switched off', async 
 
 test('"Auto" shows the color in the header, or of the free text without one, and takes it over', async ({ page }) => {
     await open(page);
-    await page.getByRole('combobox', { name: 'Vorlage' }).click();
-    await page.getByRole('option', { name: 'Zum Drucken' }).click();
+    await page.getByRole('button', { name: /^Vorlage / }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Zum Drucken' }).click();
+    await page.keyboard.press('Escape');
     await more(page);
     const color = panel(page).getByRole('group', { name: 'Farbe' });
     const picker = color.getByRole('button', { name: /^Farbe/ });

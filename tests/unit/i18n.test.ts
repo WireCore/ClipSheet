@@ -4,7 +4,10 @@ import { AVAILABLE, detectLang, lang, LANGS, setLang, t } from '../../src/i18n';
 import { ru } from '../../src/i18n/wirelayer-ru';
 import { zhCN } from '../../src/i18n/wirelayer-zh-CN';
 import type { ReadErrorCode } from '../../src/engine/types';
+import { DEFAULTS, type Settings } from '../../src/core/settings';
+import type { TemplateErrorCode } from '../../src/core/templates';
 import type { ImageErrorCode } from '../../src/files/image';
+import { describe as describeTemplate } from '../../src/ui/describe';
 
 type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 const files = import.meta.glob<Record<string, Message>>('../../src/i18n/*.json', { eager: true, import: 'default' });
@@ -52,6 +55,20 @@ test('chooses the plural form and follows the language', async () => {
 test('fills placeholders and gives back an unknown key', () => {
     expect(t('list.select', { name: 'a {count}.mp4' })).toBe('Select: a {count}.mp4');
     expect(t('no.such.key')).toBe('no.such.key');
+});
+
+test('describes a template in the chosen language', async () => {
+    const of = (settings: Partial<Settings>, logo: Blob | null = null) =>
+        describeTemplate({ id: '', name: '', settings: { ...DEFAULTS, ...settings }, image: null, logo });
+    expect(of({})).toBe('Timestamps, header, JPG');
+    await setLang('de');
+    expect(of({ logo: true, radius: 8 }, new Blob())).toBe('Eigenes Logo, runde Ecken, JPG');
+    // There is no picture to be seen
+    expect(of({ logo: true, image: true, format: 'png' })).toBe('Zeitstempel, Kopfzeile, PNG');
+    expect(of({ stamp: false })).toBe('Ohne Zeitstempel, Kopfzeile, JPG');
+    expect(of({ header: false })).toBe('Zeitstempel, ohne Kopfzeile, JPG');
+    expect(of({ stamp: false, header: false })).toBe('Ohne Beschriftung, JPG');
+    expect(of({ border: true, text: true })).toBe('Rahmen, Textfeld, JPG');
 });
 
 test('a language without a file falls back to English', async () => {
@@ -114,6 +131,20 @@ test('every error of a picture has its texts', () => {
     const codes: Record<ImageErrorCode, true> = { unreadable: true, tooLarge: true };
     for (const code of Object.keys(codes))
         for (const part of ['title', 'text']) expect(de).toHaveProperty([`image.error.${code}.${part}`]);
+});
+
+test('every error of a template has its texts', () => {
+    const codes: Record<TemplateErrorCode | 'store' | 'remove', true> = {
+        foreign: true,
+        version: true,
+        picture: true,
+        tooLarge: true,
+        export: true,
+        store: true,
+        remove: true,
+    };
+    for (const code of Object.keys(codes))
+        for (const part of ['title', 'text']) expect(de).toHaveProperty([`template.error.${code}.${part}`]);
 });
 
 test.each([ru, zhCN])('WireLayer texts are complete', (texts) => {

@@ -112,7 +112,7 @@ async function find(dir: FileSystemDirectoryHandle, name: string): Promise<FileS
     }
 }
 
-async function download(name: string, blob: Blob) {
+export async function download(name: string, blob: Blob) {
     const href = URL.createObjectURL(blob);
     Object.assign(document.createElement('a'), { href, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(href), REVOKE_AFTER);

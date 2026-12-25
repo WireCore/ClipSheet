@@ -62,7 +62,7 @@ test('shows a chosen video with 20 time stamps', async ({ page }) => {
 
 test('changes the grid and the preset', async ({ page }) => {
     await open(page, 'vp9.webm');
-    const preset = page.getByRole('combobox', { name: 'Vorlage' });
+    const preset = page.getByRole('button', { name: /^Vorlage / });
     await expect(preset).toHaveText('Standard');
     const more = page.getByRole('button', { name: 'Spalten erhöhen' });
     await more.click();
@@ -76,7 +76,8 @@ test('changes the grid and the preset', async ({ page }) => {
     await ready(page);
 
     await preset.click();
-    await page.getByRole('option', { name: 'Nur Bilder' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Nur Bilder' }).click();
+    await page.keyboard.press('Escape');
     await expect(frames(page, 9)).toHaveCount(9);
     await expect(preset).toHaveText('Nur Bilder');
 });

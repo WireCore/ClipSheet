@@ -52,3 +52,6 @@ export const Back = icon('M15 18l-6-6 6-6');
 export const Forward = icon('M9 18l6-6-6-6');
 export const FastBack = icon('M11 17l-5-5 5-5M18 17l-5-5 5-5');
 export const FastForward = icon('M6 17l5-5-5-5M13 17l5-5-5-5');
+export const Bookmark = icon('m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z');
+export const Upload = icon('M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4');
+export const Check = icon('M20 6 9 17l-5-5');

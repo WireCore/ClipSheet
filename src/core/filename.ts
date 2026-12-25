@@ -39,7 +39,7 @@ export const readVars = (text: string, labels: Labels) =>
     });
 
 /** Format characters such as bidi controls are invisible; the two joiners belong to the text */
-const INVISIBLE = /(?![\u200c\u200d])\p{Cf}/gu;
+export const INVISIBLE = /(?![\u200c\u200d])\p{Cf}/gu;
 const FORBIDDEN = /["*/:<>?\\|\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Noncharacter_Code_Point}]/gu;
 /** Windows drops them at the end; at the start a dot hides the file elsewhere */
 const ENDS = /^[\s.]+|[\s.]+$/g;
@@ -58,7 +58,8 @@ const MAX_EXTENSION = 100;
 const size = (text: string) => new TextEncoder().encode(text).length;
 const graphemes = new Intl.Segmenter();
 
-function cut(text: string, max: number): string {
+/** At most `max` bytes, without cutting a character in two */
+export function cut(text: string, max: number): string {
     let end = 0;
     let room = max;
     for (const { segment, index } of graphemes.segment(text)) {

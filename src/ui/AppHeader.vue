@@ -2,6 +2,7 @@
 import { Button, IconButton, Menu, useColorScheme, type MenuEntry } from '@wirecore/wirelayer-vue';
 import { computed, ref } from 'vue';
 import { AVAILABLE, lang, LANGS, setLang, t, type Lang } from '../i18n';
+import { localSet } from '../store/kv';
 import { Down, Globe, Lock, Sun } from './icons';
 
 const languages = LANGS.filter(({ code }) => AVAILABLE.includes(code));
@@ -14,12 +15,19 @@ const items = computed<MenuEntry[]>(() => [
     },
 ]);
 
+function chooseLang(value: Lang) {
+    localSet('lang', value);
+    void setLang(value);
+}
+
 // Without a choice the page follows the system
 const system = useColorScheme();
-const chosen = ref<'light' | 'dark'>();
+/** public/mode.js has set the one of the last visit */
+const chosen = ref(document.documentElement.dataset.mode);
 function toggleMode() {
     chosen.value = (chosen.value ?? system.value) === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.mode = chosen.value;
+    localSet('mode', chosen.value);
 }
 </script>
 
@@ -50,7 +58,7 @@ function toggleMode() {
             <Lock class="size-3.5!" />
             <span>{{ t('app.lock') }}</span>
         </span>
-        <Menu :items="items" placement="bottom-end" @value-change="(_, value) => setLang(value as Lang)">
+        <Menu :items="items" placement="bottom-end" @value-change="(_, value) => chooseLang(value as Lang)">
             <Button variant="text" size="sm" class="h-9!" :aria-label="t('app.language')">
                 <Globe />
                 <span class="max-sm:hidden">{{ languages.find(({ code }) => code === lang)?.name }}</span>

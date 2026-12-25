@@ -52,6 +52,11 @@ export async function pickImage(): Promise<File | undefined> {
     return (await ask({ accept: 'image/*' }).catch(() => []))[0];
 }
 
+/** Gives back nothing if the user cancels */
+export async function pickTemplate(): Promise<File | undefined> {
+    return (await ask({ accept: '.json' }).catch(() => []))[0];
+}
+
 export async function pickFolder(): Promise<Picked[]> {
     if (window.showDirectoryPicker) {
         const folder = await window.showDirectoryPicker({ mode: 'read' });
