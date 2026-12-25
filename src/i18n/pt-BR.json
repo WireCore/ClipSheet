@@ -420,7 +420,7 @@
     "error.timeout.short": "Ilegível, demorou demais",
     "error.timeout.skipped": "Ignorado, a leitura demorou demais",
     "error.module.title": "Uma parte do ClipSheet não foi carregada",
-    "error.module.text": "Esta parte precisa ser carregada da internet uma vez. Verifique a conexão e tente de novo. Se isso não ajudar, recarregue a página.",
+    "error.module.text": "Esta parte precisa ser carregada da internet uma vez. Verifique a conexão e tente de novo. Se isso não ajudar, recarregue a página quando estiver on-line de novo.",
     "error.module.short": "Não lido, falta uma parte do aplicativo",
     "error.module.skipped": "Ignorado, uma parte do aplicativo não foi carregada",
     "error.formats": "O ClipSheet não consegue ler vídeos protegidos contra cópia nem codecs desconhecidos. Formatos legíveis:",

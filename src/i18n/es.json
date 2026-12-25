@@ -420,7 +420,7 @@
     "error.timeout.short": "No legible, tarda demasiado",
     "error.timeout.skipped": "Omitido, la lectura ha tardado demasiado",
     "error.module.title": "No se ha cargado una parte de ClipSheet",
-    "error.module.text": "Esta parte debe cargarse una vez desde internet. Comprueba la conexión e inténtalo de nuevo. Si eso no ayuda, vuelve a cargar la página.",
+    "error.module.text": "Esta parte debe cargarse una vez desde internet. Comprueba la conexión e inténtalo de nuevo. Si eso no ayuda, vuelve a cargar la página cuando tengas conexión de nuevo.",
     "error.module.short": "No leído, falta una parte de la aplicación",
     "error.module.skipped": "Omitido, no se ha cargado una parte de la aplicación",
     "error.formats": "ClipSheet no puede leer vídeos protegidos contra copia ni códecs desconocidos. Formatos que puede leer:",

@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import App from './App.vue';
+import { ownFonts } from './draw/fonts';
 import { detectLang, LANGS, setLang } from './i18n';
 import { startPreload } from './preload';
 import { localGet } from './store/kv';
@@ -8,6 +9,8 @@ import { keepSettings } from './store/settings';
 import { useTemplates } from './store/templates';
 import './style.css';
 
+// Before anything is shown that needs one
+ownFonts();
 keepSettings();
 usePictures().restore();
 void useTemplates().load();

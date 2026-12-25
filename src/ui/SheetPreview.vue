@@ -5,13 +5,15 @@ import { clock } from '../core/format';
 import { layout, type Rect } from '../core/layout';
 import type { Settings } from '../core/settings';
 import { sheetContent } from '../draw/content';
-import { loadFonts } from '../draw/fonts';
+import { arrived, loadFonts } from '../draw/fonts';
 import { drawBase, drawFrame, drawTop, measureHeader } from '../draw/sheet';
 import type { VideoInfo } from '../engine/types';
 import { t } from '../i18n';
 import { usePictures } from '../store/pictures';
 import { useSettings } from '../store/settings';
 import { useVideos } from '../store/videos';
+import { focusHeading } from './focus';
+import MissingPart from './MissingPart.vue';
 
 const props = defineProps<{ file: File; info: VideoInfo }>();
 /** Position of the frame that is being swapped */
@@ -42,18 +44,43 @@ onUnmounted(() => window.removeEventListener('resize', readDensity));
 const wanted = computed(() => ({ content: sheetContent(props, settings), fonts: settings.fonts }));
 /** Texts and fonts as they are drawn: new ones wait for their font files, but not forever; other settings do not */
 const written = shallowRef(wanted.value);
-const redraw = () => (written.value = { ...written.value });
+/** A font could not be loaded, so another one stands in for it */
+const fontMissing = ref(false);
+/** The families for which the notice was closed */
+const dismissed = ref('');
+const families = computed(() =>
+    Object.values(settings.fonts)
+        .map(({ family }) => family)
+        .join()
+);
+async function write() {
+    const now = wanted.value;
+    const show = (complete: boolean) => {
+        if (now !== wanted.value) return;
+        fontMissing.value = !complete;
+        // A copy, so that it is drawn again even if it was shown before
+        written.value = { ...now };
+    };
+    show(await loadFonts(settings, JSON.stringify(now.content), show));
+}
+async function retry() {
+    await write();
+    if (!fontMissing.value) void focusHeading();
+}
+function dismiss() {
+    dismissed.value = families.value;
+    void focusHeading();
+}
 watch(
     [wanted, () => props.file],
-    async ([now, file], [, before]) => {
+    ([now, file], [, before]) => {
         // The texts of the last video must not stay for that long
         if (file !== before) written.value = now;
-        await loadFonts(settings, JSON.stringify(now.content), redraw);
-        // A copy, so that it is drawn again even if it was shown before
-        if (now === wanted.value) written.value = { ...now };
+        void write();
     },
     { immediate: true }
 );
+watch(arrived, () => void write());
 const drawn = computed<Settings>(() => ({ ...settings, fonts: written.value.fonts }));
 
 const measure = document.createElement('canvas').getContext('2d')!;
@@ -138,6 +165,7 @@ const place = ({ x, y, w, h }: Rect) => {
 
 <template>
     <div :ref="room" class="flex flex-col gap-4">
+        <MissingPart v-if="fontMissing && dismissed !== families" @retry="retry" @dismiss="dismiss" />
         <Alert v-if="real.tooTight" status="warn" :title="t('preview.tooTight.title')">
             {{ t('preview.tooTight.text') }}
         </Alert>

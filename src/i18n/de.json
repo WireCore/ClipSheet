@@ -403,7 +403,7 @@
     "error.timeout.short": "Nicht lesbar, dauert zu lange",
     "error.timeout.skipped": "Übersprungen, das Lesen hat zu lange gedauert",
     "error.module.title": "Ein Teil von ClipSheet wurde nicht geladen",
-    "error.module.text": "Dieser Teil wird einmal aus dem Internet geladen. Prüfe die Verbindung und versuche es noch einmal. Hilft das nicht, lade die Seite neu.",
+    "error.module.text": "Dieser Teil wird einmal aus dem Internet geladen. Prüfe die Verbindung und versuche es noch einmal. Hilft das nicht, lade die Seite neu, sobald du wieder online bist.",
     "error.module.short": "Nicht gelesen, Teil der App fehlt",
     "error.module.skipped": "Übersprungen, ein Teil der App wurde nicht geladen",
     "error.formats": "Kopiergeschützte Videos und unbekannte Codecs kann ClipSheet nicht lesen. Lesbare Formate:",

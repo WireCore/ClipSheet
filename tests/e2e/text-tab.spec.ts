@@ -524,12 +524,14 @@ test('goes on without a font that does not arrive, and draws again when it does'
     await expect.poll(image).not.toBe(fallback);
 });
 
-test('saves without a font that never arrives', async ({ page }) => {
+test('does not save with another font when the chosen one never arrives', async ({ page }) => {
     await open(page);
     await more(page);
     await page.route(/oswald.*\.woff2/, () => {});
     await choose(page, 'Schriftart', 'Oswald');
-    expect((await save(page)).find(({ text }) => text === 'Codec')!.font).toContain('Oswald Variable');
+    await page.getByRole('button', { name: 'Diese Videovorschau speichern' }).click();
+    const alert = page.getByRole('complementary').getByRole('alert');
+    await expect(alert).toContainText('Ein Teil von ClipSheet wurde nicht geladen', { timeout: 15_000 });
 });
 
 test('fits into a narrow window', async ({ page }) => {

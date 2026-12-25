@@ -437,7 +437,7 @@
     "error.timeout.short": "Nieczytelny, trwa zbyt długo",
     "error.timeout.skipped": "Pominięto, odczyt trwał zbyt długo",
     "error.module.title": "Część ClipSheet nie została wczytana",
-    "error.module.text": "Tę część trzeba jednorazowo pobrać z internetu. Sprawdź połączenie i spróbuj ponownie. Jeśli to nie pomoże, załaduj stronę ponownie.",
+    "error.module.text": "Tę część trzeba jednorazowo pobrać z internetu. Sprawdź połączenie i spróbuj ponownie. Jeśli to nie pomoże, załaduj stronę ponownie, gdy znów będziesz online.",
     "error.module.short": "Nie odczytano, brakuje części aplikacji",
     "error.module.skipped": "Pominięto, część aplikacji nie została wczytana",
     "error.formats": "ClipSheet nie odczytuje filmów zabezpieczonych przed kopiowaniem ani nieznanych kodeków. Obsługiwane formaty:",

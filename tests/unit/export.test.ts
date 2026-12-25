@@ -4,7 +4,7 @@ import { drawSheet } from '../../src/draw/export';
 import type { Engine } from '../../src/engine/types';
 import type { Video } from '../../src/store/videos';
 
-vi.mock('../../src/draw/fonts', () => ({ loadFonts: async () => {} }));
+vi.mock('../../src/draw/fonts', () => ({ requireFonts: async () => {} }));
 vi.mock('../../src/draw/content', () => ({ sheetContent: () => ({}) }));
 vi.mock('../../src/draw/sheet', () => ({ measureHeader: () => 0 }));
 afterEach(() => vi.unstubAllGlobals());

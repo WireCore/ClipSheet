@@ -6,7 +6,7 @@ import type { Lang } from '../i18n';
 import type { Video } from '../store/videos';
 import { sheetContent } from './content';
 import { encode } from './encode';
-import { loadFonts } from './fonts';
+import { requireFonts } from './fonts';
 import { drawBase, drawFrame, drawTop, measureHeader, type Assets } from './sheet';
 
 /**
@@ -26,7 +26,7 @@ export async function drawSheet(
 ): Promise<{ canvas: OffscreenCanvas; cells: Rect[] }> {
     const info = v.info!;
     const content = sheetContent({ file: v.file, info }, s, locale);
-    await loadFonts(s, JSON.stringify(content));
+    await requireFonts(s, JSON.stringify(content), signal);
     const measure = new OffscreenCanvas(1, 1).getContext('2d')!;
     const l = layout(s, info.width / info.height, measureHeader(measure, s, content));
     // For a single video saving is locked

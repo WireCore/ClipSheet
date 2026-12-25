@@ -221,7 +221,7 @@ function watchSending() {
         noted.push(`${effectiveDirective} ${blockedURI}`);
     });
     const all = globalThis as unknown as Record<string, new (...args: unknown[]) => object>;
-    for (const name of ['WebSocket', 'EventSource', 'RTCPeerConnection', 'WebTransport'])
+    for (const name of ['WebSocket', 'EventSource', 'RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'])
         if (all[name])
             all[name] = new Proxy(all[name], {
                 construct(target, args) {

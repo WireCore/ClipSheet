@@ -29,13 +29,19 @@ const texts = ref<Notice[] | null>(null);
 const failed = ref(false);
 /** The same file, which is on the server only until the next version */
 const file = ref(noticesUrl);
-onUnmounted(() => URL.revokeObjectURL(file.value));
+let left = false;
+onUnmounted(() => {
+    left = true;
+    URL.revokeObjectURL(file.value);
+});
 
 async function load() {
     failed.value = false;
     try {
         const notices = await keep(noticesUrl);
-        texts.value = parseNotices(await notices.text());
+        const all = parseNotices(await notices.text());
+        if (left) return;
+        texts.value = all;
         file.value = URL.createObjectURL(notices);
     } catch {
         failed.value = true;
