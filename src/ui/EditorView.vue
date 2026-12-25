@@ -11,6 +11,7 @@ import ModuleNotice from './ModuleNotice.vue';
 import SaveArea from './SaveArea.vue';
 import SheetPreview from './SheetPreview.vue';
 import GridTab from './tabs/GridTab.vue';
+import LookTab from './tabs/LookTab.vue';
 import SaveTab from './tabs/SaveTab.vue';
 import TextTab from './tabs/TextTab.vue';
 import UnreadablePanel from './UnreadablePanel.vue';
@@ -122,13 +123,15 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
                     />
                 </Field>
                 <Tabs default-value="grid" :label="t('editor.settings')">
-                    <TabsList>
+                    <TabsList class="justify-between gap-2!">
                         <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>
                         <TabsTrigger value="text">{{ t('tab.text') }}</TabsTrigger>
+                        <TabsTrigger value="look">{{ t('tab.look') }}</TabsTrigger>
                         <TabsTrigger value="save">{{ t('tab.save') }}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="grid"><GridTab /></TabsContent>
                     <TabsContent value="text"><TextTab /></TabsContent>
+                    <TabsContent value="look"><LookTab /></TabsContent>
                     <TabsContent value="save"><SaveTab /></TabsContent>
                 </Tabs>
             </div>

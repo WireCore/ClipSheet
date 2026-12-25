@@ -47,6 +47,11 @@ export async function pickFiles(): Promise<Picked[]> {
     return files.filter(({ name }) => isVideo(name)).map((file) => ({ file, path: [], folder: null }));
 }
 
+/** Gives back nothing if the user cancels */
+export async function pickImage(): Promise<File | undefined> {
+    return (await ask({ accept: 'image/*' }).catch(() => []))[0];
+}
+
 export async function pickFolder(): Promise<Picked[]> {
     if (window.showDirectoryPicker) {
         const folder = await window.showDirectoryPicker({ mode: 'read' });

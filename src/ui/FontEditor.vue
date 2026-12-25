@@ -4,11 +4,13 @@ import { computed, ref, toRaw } from 'vue';
 import { LIMITS, type FontKey, type FontStyle, type Settings } from '../core/settings';
 import { autoColors, onLight, PLATE_COLORS } from '../draw/sheet';
 import { t } from '../i18n';
+import { usePictures } from '../store/pictures';
 import { useSettings } from '../store/settings';
 import ColorField from './ColorField.vue';
 import { px } from './controls';
 
 const { settings, change } = useSettings();
+const { pictures } = usePictures();
 
 const part = ref<keyof Settings['fonts']>('label');
 const font = computed(() => settings.fonts[part.value]);
@@ -17,7 +19,7 @@ const set = (patch: Partial<FontStyle>) =>
     change({ fonts: { ...toRaw(settings.fonts), [part.value]: { ...font.value, ...patch } } });
 // As the text is drawn: the free text lies on a dark plate
 const auto = computed(() => ({
-    ...autoColors(onLight(settings, settings.image)),
+    ...autoColors(onLight(settings, settings.image && !!pictures.image)),
     ...(settings.text && settings.textPlace === 'free' && PLATE_COLORS),
 }));
 

@@ -2,8 +2,10 @@ import { computed, ref, shallowRef, toRaw, watch } from 'vue';
 import { nameParts, outputName, safeName, withSuffix } from '../core/filename';
 import type { Settings } from '../core/settings';
 import { exportSheet } from '../draw/export';
+import type { Assets } from '../draw/sheet';
 import { ReadError } from '../engine/types';
 import { Output } from '../files/output';
+import { usePictures } from './pictures';
 import { useSettings } from './settings';
 import { engine, holdEngine, usedTimes, useVideos, type Video } from './videos';
 
@@ -16,6 +18,7 @@ type SaveState =
 
 const { settings } = useSettings();
 const { list, current } = useVideos();
+const { pictures } = usePictures();
 
 const state = ref<SaveState | null>(null);
 /** Kept in memory only */
@@ -71,6 +74,22 @@ async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> {
     }
 }
 
+/** Bitmaps of its own for an export, because the user can replace or remove the pictures in the meantime */
+async function withAssets<T>(
+    { image, logo }: Record<keyof Assets, Blob | false | undefined>,
+    job: (assets: Assets) => Promise<T>
+): Promise<T> {
+    const assets: Assets = { image: null, logo: null };
+    try {
+        if (image) assets.image = await createImageBitmap(image);
+        if (logo) assets.logo = await createImageBitmap(logo);
+        return await job(assets);
+    } finally {
+        assets.image?.close();
+        assets.logo?.close();
+    }
+}
+
 let busy = false;
 
 /** Has to be called directly in the click, because the browser asks the user for access */
@@ -81,6 +100,7 @@ async function save(): Promise<void> {
     // Changes from now on are for the next image
     const v: Video = { ...video, overrides: usedTimes() ?? { ...video.overrides } };
     const s = structuredClone(toRaw(settings));
+    const blobs = { image: s.image && pictures.image?.blob, logo: s.logo && pictures.logo?.blob };
     const beside = place.value === 'beside';
     s.target = beside ? 'beside' : 'folder';
     const own = (controller = new AbortController());
@@ -98,8 +118,9 @@ async function save(): Promise<void> {
         const progress = (done: number) => running('frames', done, s.cols * s.rows);
         progress(0);
         errorKey = (error) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
-        const assets = { image: null, logo: null };
-        const { sheet, singles } = await holdEngine(() => exportSheet(engine, v, s, assets, progress, own.signal));
+        const { sheet, singles } = await withAssets(blobs, (assets) =>
+            holdEngine(() => exportSheet(engine, v, s, assets, progress, own.signal))
+        );
 
         errorKey = writeError;
         const output = new Output(target, s);

@@ -114,3 +114,35 @@ test('counts the files while they are written', async () => {
     await done;
     expect(saving.state.value).toMatchObject({ kind: 'saved', count: 3 });
 });
+
+test('an export has its own copies of the pictures that are switched on, and closes them', async () => {
+    const closed: number[] = [];
+    vi.stubGlobal('createImageBitmap', async (blob: Blob) => ({
+        size: blob.size,
+        close: () => closed.push(blob.size),
+    }));
+    const { usePictures } = await import('../../src/store/pictures');
+    const store = usePictures();
+    const put = async (key: 'image' | 'logo', size: number) => {
+        const blob = new Blob(['x'.repeat(size)]);
+        store.pictures[key] = { name: '', blob, bitmap: await createImageBitmap(blob) };
+    };
+    await put('image', 1);
+    await put('logo', 2);
+    await open();
+    change({ logo: true });
+    exportSheet.mockImplementationOnce(async (...args: unknown[]) => {
+        expect(args[3]).toMatchObject({ image: null, logo: { size: 2 } });
+        store.remove('logo');
+        // The one of the preview, and not the one that is being drawn
+        expect(closed).toEqual([2]);
+        return { sheet: new Blob(['x']), singles: [] };
+    });
+    await saved();
+    expect(saving.state.value?.kind).toBe('saved');
+    expect(closed).toEqual([2, 2]);
+    exportSheet.mockRejectedValueOnce(new Error());
+    await put('logo', 3);
+    await saved();
+    expect(closed).toEqual([2, 2, 3]);
+});

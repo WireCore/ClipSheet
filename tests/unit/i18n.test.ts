@@ -4,6 +4,7 @@ import { AVAILABLE, detectLang, lang, LANGS, setLang, t } from '../../src/i18n';
 import { ru } from '../../src/i18n/wirelayer-ru';
 import { zhCN } from '../../src/i18n/wirelayer-zh-CN';
 import type { ReadErrorCode } from '../../src/engine/types';
+import type { ImageErrorCode } from '../../src/files/image';
 
 type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 const files = import.meta.glob<Record<string, Message>>('../../src/i18n/*.json', { eager: true, import: 'default' });
@@ -107,6 +108,12 @@ test('every read error has its texts', () => {
 test('every error while saving has its texts', () => {
     for (const code of ['denied', 'full', 'gone', 'image', 'write'])
         for (const part of ['title', 'text']) expect(de).toHaveProperty([`save.error.${code}.${part}`]);
+});
+
+test('every error of a picture has its texts', () => {
+    const codes: Record<ImageErrorCode, true> = { unreadable: true, tooLarge: true };
+    for (const code of Object.keys(codes))
+        for (const part of ['title', 'text']) expect(de).toHaveProperty([`image.error.${code}.${part}`]);
 });
 
 test.each([ru, zhCN])('WireLayer texts are complete', (texts) => {

@@ -9,6 +9,7 @@ import { loadFonts } from '../draw/fonts';
 import { drawBase, drawFrame, drawTop, measureHeader } from '../draw/sheet';
 import type { VideoInfo } from '../engine/types';
 import { t } from '../i18n';
+import { usePictures } from '../store/pictures';
 import { useSettings } from '../store/settings';
 import { useVideos } from '../store/videos';
 
@@ -21,6 +22,7 @@ const problem = defineModel<'tooLarge' | 'tooTight' | null>('problem', { require
 
 const { settings } = useSettings();
 const { frames, times, reading } = useVideos();
+const { pictures } = usePictures();
 
 /** CSS pixels: the sheet should be visible as a whole, but not get too narrow to be read */
 const MAX_WIDTH = 820;
@@ -29,7 +31,6 @@ const MAX_HEIGHT = 690;
 /** Canvas pixels */
 const MAX_DENSITY = 2;
 const MAX_SIDE = 8192;
-const NO_ASSETS = { image: null, logo: null };
 
 const { ref: room, width: roomWidth } = useElementSize();
 const canvas = ref<HTMLCanvasElement>();
@@ -90,16 +91,17 @@ watchEffect(
         if (!ctx || !l || real.value.tooTight) return;
         const s = drawn.value;
         const { content } = written.value;
+        const assets = { image: pictures.image?.bitmap ?? null, logo: pictures.logo?.bitmap ?? null };
         ctx.canvas.width = l.width;
         ctx.canvas.height = l.height;
-        drawBase(ctx, l, s, content, NO_ASSETS);
+        drawBase(ctx, l, s, content, assets);
         l.cells.forEach(({ x, y, w, h }, i) => {
             const frame = frames.value[i];
             if (frame) return drawFrame(ctx, l, s, i, frame.bitmap, frame.time);
             ctx.fillStyle = 'rgba(128,128,128,.28)';
             ctx.fillRect(x, y, w, h);
         });
-        drawTop(ctx, l, s, content, NO_ASSETS);
+        drawTop(ctx, l, s, content, assets);
     },
     { flush: 'post' }
 );
