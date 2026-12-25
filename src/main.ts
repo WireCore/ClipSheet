@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import App from './App.vue';
+import { detectLang, setLang } from './i18n';
 import './style.css';
 
-createApp(App).mount('#app');
+void setLang(detectLang(navigator.languages)).then(() => createApp(App).mount('#app'));

@@ -16,6 +16,8 @@ export interface Layout {
     /** Row by row */
     cells: Rect[];
     tooLarge: boolean;
+    /** The grid does not fit the fixed size: cells outside of the image or too small to see anything */
+    tooTight: boolean;
 }
 
 /** The width at which the pixel values of the settings are meant */
@@ -23,6 +25,7 @@ export const BASE_WIDTH = 820;
 const HEADER_GAP = 12;
 const MAX_SIDE = 16384;
 const MAX_PIXELS = 268_000_000;
+const MIN_CELL = 8;
 
 /**
  * `aspect` is the display aspect ratio of the video. `headerHeight` is the whole height of the header at a width of
@@ -66,5 +69,7 @@ export function layout(s: Settings, aspect: number, headerHeight: number): Layou
     }));
 
     const tooLarge = width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS;
-    return { width, height, scale, header, cells, tooLarge };
+    const outside = x + gridW > width || y + gridH > height;
+    const tooTight = s.fixedSize && (outside || w < MIN_CELL || h < MIN_CELL);
+    return { width, height, scale, header, cells, tooLarge, tooTight };
 }

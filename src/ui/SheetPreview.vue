@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import { Alert, useElementSize } from '@wirecore/wirelayer-vue';
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { clock } from '../core/format';
+import { layout, type Rect } from '../core/layout';
+import type { Settings } from '../core/settings';
+import { sheetContent } from '../draw/content';
+import { loadFonts } from '../draw/fonts';
+import { drawBase, drawFrame, drawTop, measureHeader } from '../draw/sheet';
+import type { VideoInfo } from '../engine/types';
+import { t } from '../i18n';
+import { useSettings } from '../store/settings';
+import { useVideos } from '../store/videos';
+
+const props = defineProps<{ file: File; info: VideoInfo }>();
+/** Position of the frame that is being swapped */
+const selected = defineModel<number | null>({ required: true });
+
+const { settings } = useSettings();
+const { frames, times, reading } = useVideos();
+
+/** CSS pixels: the sheet should be visible as a whole, but not get too narrow to be read */
+const MAX_WIDTH = 820;
+const MIN_WIDTH = 300;
+const MAX_HEIGHT = 690;
+/** Canvas pixels */
+const MAX_DENSITY = 2;
+const MAX_SIDE = 8192;
+const NO_ASSETS = { image: null, logo: null };
+
+const { ref: room, width: roomWidth } = useElementSize();
+const canvas = ref<HTMLCanvasElement>();
+const density = ref(devicePixelRatio);
+const readDensity = () => (density.value = devicePixelRatio);
+onMounted(() => window.addEventListener('resize', readDensity));
+onUnmounted(() => window.removeEventListener('resize', readDensity));
+
+const content = computed(() => sheetContent(props, settings));
+
+// Drawn at once with what is there, and again when the fonts have arrived
+const fontsLoaded = ref(0);
+watch(
+    () => JSON.stringify([content.value, settings.fonts]),
+    async (text) => {
+        await loadFonts(settings, text);
+        fontsLoaded.value++;
+    },
+    { immediate: true }
+);
+
+const measure = document.createElement('canvas').getContext('2d')!;
+const headerHeight = computed(() => (void fontsLoaded.value, measureHeader(measure, settings, content.value)));
+const aspect = computed(() => props.info.width / props.info.height);
+
+/** As it will be saved */
+const real = computed(() => layout(settings, aspect.value, headerHeight.value));
+const cssWidth = computed(() => {
+    const fitting = (MAX_HEIGHT * real.value.width) / real.value.height;
+    return Math.round(Math.min(roomWidth.value, MAX_WIDTH, Math.max(MIN_WIDTH, fitting)));
+});
+/** The same at the size of the screen */
+const shown = computed(() => {
+    const ratio = real.value.height / real.value.width;
+    const width = Math.round(
+        Math.min(cssWidth.value * Math.min(density.value, MAX_DENSITY), MAX_SIDE, MAX_SIDE / ratio)
+    );
+    if (!width) return null;
+    const size: Partial<Settings> = settings.fixedSize
+        ? { fixedWidth: width, fixedHeight: Math.round(width * ratio) }
+        : { width: width as Settings['width'] };
+    return layout({ ...settings, ...size }, aspect.value, headerHeight.value);
+});
+
+watchEffect(
+    () => {
+        const ctx = canvas.value?.getContext('2d');
+        const l = shown.value;
+        if (!ctx || !l || real.value.tooTight) return;
+        void fontsLoaded.value;
+        ctx.canvas.width = l.width;
+        ctx.canvas.height = l.height;
+        drawBase(ctx, l, settings, content.value, NO_ASSETS);
+        l.cells.forEach(({ x, y, w, h }, i) => {
+            const frame = frames.value[i];
+            if (frame) return drawFrame(ctx, l, settings, i, frame.bitmap, frame.time);
+            ctx.fillStyle = 'rgba(128,128,128,.28)';
+            ctx.fillRect(x, y, w, h);
+        });
+        drawTop(ctx, l, settings, content.value, NO_ASSETS);
+    },
+    { flush: 'post' }
+);
+
+const place = ({ x, y, w, h }: Rect) => {
+    const { width, height } = shown.value!;
+    const percent = (part: number, whole: number) => `${(100 * part) / whole}%`;
+    return { left: percent(x, width), top: percent(y, height), width: percent(w, width), height: percent(h, height) };
+};
+</script>
+
+<template>
+    <div :ref="room" class="flex flex-col gap-4">
+        <Alert v-if="real.tooTight" status="warn" :title="t('preview.tooTight.title')">
+            {{ t('preview.tooTight.text') }}
+        </Alert>
+        <Alert v-else-if="real.tooLarge" status="warn" :title="t('preview.tooLarge.title')">
+            {{ t('preview.tooLarge.text') }}
+        </Alert>
+        <div
+            v-if="shown && !real.tooTight"
+            class="relative mx-auto max-w-full shadow-[0_0_0_1px_var(--wc-line-2)]"
+            :style="{ width: `${cssWidth}px`, aspectRatio: `${shown.width} / ${shown.height}` }"
+            :aria-busy="reading"
+        >
+            <canvas ref="canvas" class="block size-full" aria-hidden="true" />
+            <button
+                v-for="(cell, i) in shown.cells"
+                :id="`frame-${i}`"
+                :key="i"
+                type="button"
+                :aria-label="
+                    t('preview.frame', { index: i + 1, count: shown.cells.length, time: clock(times[i] ?? 0) })
+                "
+                :aria-pressed="selected === i"
+                class="absolute cursor-pointer aria-pressed:shadow-[0_0_0_3px_#FFB020] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white focus-visible:inset-ring-4 focus-visible:inset-ring-black"
+                :style="place(cell)"
+                @click="selected = selected === i ? null : i"
+            />
+        </div>
+        <slot v-if="!real.tooTight" />
+    </div>
+</template>

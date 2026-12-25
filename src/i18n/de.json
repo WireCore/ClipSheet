@@ -15,6 +15,7 @@
     "start.chooseVideos": "Videos auswählen",
     "start.openFolder": "Ordner öffnen",
     "start.local": "Der Browser liest die Videos direkt von der Festplatte. Sie werden nicht hochgeladen, auch große Dateien nicht.",
+    "start.noVideos": "Darin sind keine Videos, die ClipSheet lesen kann.",
     "list.title": "Videos",
     "list.add": "Videos hinzufügen",
     "list.search": "Videos suchen",
@@ -37,8 +38,15 @@
         "other": "{count} Bilder, {width} px breit"
     },
     "preview.reading": "Bilder werden gelesen",
-    "preview.frame": "Bild {index}, {time}",
+    "preview.frame": {
+        "one": "Bild {index} von {count}, {time}",
+        "other": "Bild {index} von {count}, {time}"
+    },
     "preview.hint": "Bild anklicken, um es gegen ein anderes auszutauschen",
+    "preview.tooLarge.title": "Das Bild wird zu groß",
+    "preview.tooLarge.text": "So große Bilder kann der Browser nicht speichern. Wähle eine kleinere Größe oder weniger Zeilen.",
+    "preview.tooTight.title": "Das Raster passt nicht in diese Bildgröße",
+    "preview.tooTight.text": "Wähle eine andere Bildgröße, weniger Spalten und Zeilen oder einen kleineren Rand.",
     "module.title": "Das Lesen dauert bei diesem Format länger",
     "module.text": "Für AVI, WMV, FLV, MPG und manche H.265-Videos lädt ClipSheet einmal ein Zusatzmodul. Das Video selbst bleibt auf diesem PC.",
     "module.dismiss": "Hinweis schließen",
@@ -298,5 +306,6 @@
     "error.module.short": "Nicht gelesen, Teil der App fehlt",
     "error.module.skipped": "Übersprungen, ein Teil der App wurde nicht geladen",
     "error.formats": "Kopiergeschützte Videos und unbekannte Codecs kann ClipSheet nicht lesen. Lesbare Formate:",
+    "error.retry": "Noch einmal versuchen",
     "error.chooseOther": "Anderes Video wählen"
 }

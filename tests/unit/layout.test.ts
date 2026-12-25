@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layout, type Layout, type Rect } from '../../src/core/layout';
-import { DEFAULTS, LIMITS, type Settings } from '../../src/core/settings';
+import { DEFAULTS, LIMITS, SIZES, type Settings } from '../../src/core/settings';
 
 const make = (patch: Partial<Settings>, aspect = 16 / 9, headerHeight = 0) =>
     layout({ ...DEFAULTS, ...patch }, aspect, headerHeight);
@@ -111,5 +111,27 @@ describe('layout', () => {
                     expect(r.w).toBeGreaterThanOrEqual(1);
                     expect(r.h).toBeGreaterThanOrEqual(1);
                 }
+    });
+
+    it('says when the grid does not fit a fixed size', () => {
+        const flat = { fixedSize: true, fixedWidth: 16384, fixedHeight: 200 } as const;
+        expect(make(flat, 16 / 9, 40).tooTight).toBe(true);
+        expect(make({ fixedSize: true, fixedWidth: 200, fixedHeight: 200, cols: 6, rows: 8 }, 5).tooTight).toBe(true);
+        expect(make({ fixedSize: true, fixedWidth: 200, fixedHeight: 200, cols: 2, rows: 2 }).tooTight).toBe(false);
+        // In a free size the picture grows with the grid
+        expect(make({ cols: 6, rows: 8, padding: 60 }, 50).tooTight).toBe(false);
+    });
+
+    it('fits every grid into the preset sizes', () => {
+        for (const [fixedWidth, fixedHeight] of Object.values(SIZES))
+            for (const crop of ['auto', '16:9', '4:3', '1:1', '9:16'] as const)
+                for (let cols = LIMITS.cols[0]; cols <= LIMITS.cols[1]; cols++)
+                    for (let rows = LIMITS.rows[0]; rows <= LIMITS.rows[1]; rows++) {
+                        const l = make({ fixedSize: true, fixedWidth, fixedHeight, crop, cols, rows }, 16 / 9, 60);
+                        expect(l, `${fixedWidth} ${crop} ${cols} ${rows}`).toMatchObject({
+                            tooTight: false,
+                            tooLarge: false,
+                        });
+                    }
     });
 });

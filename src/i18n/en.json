@@ -15,6 +15,7 @@
     "start.chooseVideos": "Choose videos",
     "start.openFolder": "Open folder",
     "start.local": "The browser reads the videos straight from your disk. They are not uploaded, not even large files.",
+    "start.noVideos": "There are no videos in it that ClipSheet can read.",
     "list.title": "Videos",
     "list.add": "Add videos",
     "list.search": "Search videos",
@@ -37,8 +38,15 @@
         "other": "{count} frames, {width} px wide"
     },
     "preview.reading": "Reading frames",
-    "preview.frame": "Frame {index}, {time}",
+    "preview.frame": {
+        "one": "Frame {index} of {count}, {time}",
+        "other": "Frame {index} of {count}, {time}"
+    },
     "preview.hint": "Click a frame to swap it for another one",
+    "preview.tooLarge.title": "The image gets too large",
+    "preview.tooLarge.text": "The browser cannot save images this large. Choose a smaller size or fewer rows.",
+    "preview.tooTight.title": "The grid does not fit this image size",
+    "preview.tooTight.text": "Choose another image size, fewer columns and rows or a smaller margin.",
     "module.title": "Reading this format takes longer",
     "module.text": "For AVI, WMV, FLV, MPG and some H.265 videos, ClipSheet loads an add-on once. The video itself stays on this PC.",
     "module.dismiss": "Dismiss notice",
@@ -298,5 +306,6 @@
     "error.module.short": "Not read, part of the app missing",
     "error.module.skipped": "Skipped, a part of the app did not load",
     "error.formats": "ClipSheet cannot read copy-protected videos or unknown codecs. Readable formats:",
+    "error.retry": "Try again",
     "error.chooseOther": "Choose another video"
 }

@@ -1,3 +1,8 @@
 @import 'tailwindcss';
 @import '@wirecore/wirelayer-vue/theme.css';
 @import '@wirecore/wirelayer-vue/fonts.css';
+
+@theme {
+    /* From here on the video list, the preview and the settings are side by side */
+    --breakpoint-wide: 69rem;
+}

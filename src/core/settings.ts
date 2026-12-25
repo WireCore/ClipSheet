@@ -165,7 +165,16 @@ export const LIMITS = {
     quality: [30, 100],
 } as const;
 
-const POSITIONS: Pos9[] = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+/** Width and height of the size presets */
+export const SIZES: Record<Exclude<Settings['sizePreset'], 'own'>, [number, number]> = {
+    hd: [1920, 1080],
+    uhd: [3840, 2160],
+    a4l: [3508, 2480],
+    a4p: [2480, 3508],
+    square: [2000, 2000],
+};
+
+export const POSITIONS: Pos9[] = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 const FAMILIES: FontKey[] = ['mono', 'grotesk', 'noto', 'oswald', 'serif'];
 const WEIGHTS: FontStyle['weight'][] = [400, 600, 700];
 const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {

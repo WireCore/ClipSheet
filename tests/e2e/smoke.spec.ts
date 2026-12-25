@@ -11,7 +11,7 @@ test('loads without CSP violations or foreign requests', async ({ page, baseURL 
     });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: 'ClipSheet' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Drop videos or folders here' })).toBeVisible();
     expect(foreign).toEqual([]);
     expect(errors).toEqual([]);
 });
