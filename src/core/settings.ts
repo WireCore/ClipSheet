@@ -31,7 +31,8 @@ export interface Settings {
     stampPos: Pos9;
     stampOffset: number;
     text: boolean;
-    textLabel: string;
+    /** null = the word of the language, '' = none */
+    textLabel: string | null;
     textValue: string;
     textPlace: 'header' | 'free';
     textPos: Pos9;
@@ -96,7 +97,7 @@ export const DEFAULTS: Settings = {
     stampPos: 'br',
     stampOffset: 4,
     text: false,
-    textLabel: '',
+    textLabel: null,
     textValue: '{name}, {date}',
     textPlace: 'header',
     textPos: 'bl',

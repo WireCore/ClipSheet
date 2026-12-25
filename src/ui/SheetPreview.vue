@@ -39,14 +39,15 @@ onMounted(() => window.addEventListener('resize', readDensity));
 onUnmounted(() => window.removeEventListener('resize', readDensity));
 
 const wanted = computed(() => ({ content: sheetContent(props, settings), fonts: settings.fonts }));
-/** Texts and fonts as they are drawn: new ones wait until their font files are there, other settings do not */
+/** Texts and fonts as they are drawn: new ones wait for their font files, but not forever; other settings do not */
 const written = shallowRef(wanted.value);
+const redraw = () => (written.value = { ...written.value });
 watch(
     [wanted, () => props.file],
     async ([now, file], [, before]) => {
         // The texts of the last video must not stay for that long
         if (file !== before) written.value = now;
-        await loadFonts(settings, JSON.stringify(now.content));
+        await loadFonts(settings, JSON.stringify(now.content), redraw);
         // A copy, so that it is drawn again even if it was shown before
         if (now === wanted.value) written.value = { ...now };
     },

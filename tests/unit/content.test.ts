@@ -71,6 +71,7 @@ test('fills the free text without the changes that file names need', async () =>
     // The text of the user stays as it is
     expect(texts({ textLabel: 'Note' }).text).toEqual({ label: 'Note', value: 'Tag1, 25.12.2026' });
     expect(texts({}).text!.label).toBe('Notiz');
+    expect(texts({ textLabel: '' }).text!.label).toBe('');
 });
 
 test('an empty free text is left out', () => {

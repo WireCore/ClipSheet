@@ -22,6 +22,6 @@ export function sheetContent({ file, info }: { file: File; info: VideoInfo }, s:
     );
     const date = new Intl.DateTimeFormat(lang.value, { dateStyle: 'medium' }).format();
     const value = s.text ? fill(s.textValue, { ...nameParts(file.name, info.duration, s), date, duration }).trim() : '';
-    const text = value ? { label: s.textLabel || t('text.defaultName'), value } : null;
+    const text = value ? { label: s.textLabel ?? t('text.defaultName'), value } : null;
     return { name: s.meta.name ? file.name : '', meta, text };
 }

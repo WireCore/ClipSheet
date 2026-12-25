@@ -31,12 +31,18 @@ const meta = computed({
         change({ meta: Object.fromEntries(parts.map((part) => [part, chosen.includes(part)])) as Settings['meta'] }),
 });
 
+/** Without a header a text in it would not be seen anywhere */
+function setHeader(header: boolean) {
+    const lost = !header && settings.text && settings.textPlace === 'header';
+    change(lost ? { header, textPlace: 'free' } : { header });
+}
+
 const more = ref(false);
 </script>
 
 <template>
     <div class="flex flex-col gap-3.5 pt-1">
-        <Switch :checked="settings.header" @update:checked="(header) => change({ header })">
+        <Switch :checked="settings.header" @update:checked="setHeader">
             {{ t('header.title') }}
         </Switch>
         <Field v-if="settings.header" :label="t('header.info')">
@@ -93,8 +99,7 @@ const more = ref(false);
                     <template v-if="settings.text">
                         <Field :label="t('text.name')">
                             <Input
-                                :model-value="settings.textLabel"
-                                :placeholder="t('text.defaultName')"
+                                :model-value="settings.textLabel ?? t('text.defaultName')"
                                 autocomplete="off"
                                 @update:model-value="(textLabel) => change({ textLabel })"
                             />

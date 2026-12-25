@@ -25,11 +25,37 @@ export function nameStyle(s: Settings): FontStyle {
     return { ...value, family: value.family === 'mono' ? 'grotesk' : value.family, size: value.size + 4, weight: 600 };
 }
 
+const PATIENCE = 3000;
+/** Fonts that took longer; nothing waits for them again until they are there */
+const slow = new Set<FontKey>();
+
 /**
  * Loads the files with the characters of `text`, which is everything that will be drawn except the time stamps. A font
- * that cannot be loaded is replaced by the next one in the list.
+ * that cannot be loaded, or not in time, is replaced by the next one in the list. `onLate` is called when such a font
+ * arrives after all.
  */
-export async function loadFonts(s: Settings, text: string): Promise<void> {
-    const styles = [...Object.values(s.fonts), nameStyle(s)];
-    await Promise.allSettled(styles.map((style) => document.fonts.load(cssFont(style), `${text}0123456789:`)));
+export async function loadFonts(s: Settings, text: string, onLate = () => {}): Promise<void> {
+    let waiting = true;
+    const open = new Set([...Object.values(s.fonts), nameStyle(s)]);
+    const load = async (style: FontStyle) => {
+        await document.fonts.load(cssFont(style), `${text}0123456789:`).catch(() => {});
+        open.delete(style);
+        slow.delete(style.family);
+        if (!waiting) onLate();
+    };
+    const needed = [...open].flatMap((style) => {
+        const known = slow.has(style.family);
+        const loading = load(style);
+        return known ? [] : [loading];
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+            for (const { family } of open) slow.add(family);
+            resolve();
+        }, PATIENCE);
+    });
+    await Promise.race([Promise.all(needed), timeout]);
+    clearTimeout(timer);
+    waiting = false;
 }

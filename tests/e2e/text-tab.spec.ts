@@ -165,6 +165,8 @@ test('fills the free text in the header and on the frames, also when it is saved
     await flip(page, 'Textfeld');
     const field = page.getByRole('textbox', { name: 'Text', exact: true });
     await expect(field).toHaveValue('{Videoname}, {Datum}');
+    const label = page.getByRole('textbox', { name: 'Name', exact: true });
+    await expect(label).toHaveValue('Notiz');
     const filled = `vp9, ${today}`;
     await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Notiz', filled]));
     expect((await find(page, filled))!.bottom).toBeLessThan(await gridTop(page));
@@ -191,18 +193,69 @@ test('fills the free text in the header and on the frames, also when it is saved
         .getByRole('button', { name: 'Dauer', exact: true })
         .click();
     await expect(field).toHaveValue('Urlaub {Dauer}');
-    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Film');
+    await label.fill('Film');
     await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Film', 'Urlaub 00:00:10']));
     await field.fill(' ');
     await expect.poll(() => texts(page)).not.toContain('Film');
     await field.fill('{Datum}');
-    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('');
+    // Really empty, and not the default again
+    await label.fill('');
+    await expect.poll(() => texts(page)).toContain(today);
+    expect(await texts(page)).not.toContain('Notiz');
+    await expect(label).toHaveValue('');
 
     await page.getByRole('button', { name: 'Sprache' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('{Date}');
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format();
-    await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Note', date]));
+    await expect.poll(() => texts(page)).toContain(date);
+    expect(await texts(page)).not.toContain('Note');
+});
+
+test('the default label follows the language', async ({ page }) => {
+    await open(page);
+    await more(page);
+    await flip(page, 'Textfeld');
+    await expect.poll(() => texts(page)).toContain('Notiz');
+    await page.getByRole('button', { name: 'Sprache' }).click();
+    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Note');
+    await expect.poll(() => texts(page)).toContain('Note');
+});
+
+test('a text in the header becomes free when the header is switched off', async ({ page }) => {
+    await open(page);
+    await more(page);
+    await flip(page, 'Textfeld');
+    await expect(page.getByRole('radio', { name: 'In der Kopfzeile' })).toBeChecked();
+    await flip(page, 'Kopfzeile');
+    await expect(page.getByRole('radio', { name: 'Frei' })).toBeChecked();
+    await expect.poll(async () => (await find(page, 'Notiz'))?.top).toBeGreaterThan(0.9);
+});
+
+test('"Auto" shows the color of the free text and takes it over', async ({ page }) => {
+    await open(page);
+    await page.getByRole('combobox', { name: 'Vorlage' }).click();
+    await page.getByRole('option', { name: 'Zum Drucken' }).click();
+    await more(page);
+    const color = panel(page).getByRole('group', { name: 'Farbe' });
+    const picker = color.getByRole('button', { name: /^Farbe/ });
+    // On white, in the header
+    await expect(picker).toContainText(/#5a5a5a/i);
+    await flip(page, 'Textfeld');
+    await segment(page, 'Platz des Textfelds', 'Frei');
+    for (const [name, hex, text] of [
+        ['Bezeichnung', '#c8c8c8', 'Notiz'],
+        ['Wert', '#f4f4f4', `vp9, ${today}`],
+    ] as const) {
+        await segment(page, 'Schrift für', name);
+        await expect(picker).toContainText(new RegExp(hex, 'i'));
+        await expect.poll(async () => (await find(page, text))?.color).toBe(hex);
+        await color.getByRole('button', { name: 'Auto' }).click();
+        await expect(color.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'false');
+        await expect(picker).toContainText(new RegExp(hex, 'i'));
+        await expect.poll(async () => (await find(page, text))?.color).toBe(hex);
+    }
 });
 
 test('a text field that is switched on without a header is free', async ({ page }) => {
@@ -442,6 +495,35 @@ test('waits for a font, and forgets one that is no longer wanted', async ({ page
     expect(await families()).not.toContain('Oswald Variable');
     await choose(page, 'Schriftart', 'Oswald');
     await expect.poll(families).toContain('Oswald Variable');
+});
+
+test('goes on without a font that does not arrive, and draws again when it does', async ({ page }) => {
+    await open(page);
+    await more(page);
+    await flip(page, 'Textfeld');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/oswald.*\.woff2/, async (route) => {
+        await held;
+        await route.continue();
+    });
+    await choose(page, 'Schriftart', 'Oswald');
+    await expect.poll(async () => (await find(page, 'Notiz'))?.font, { timeout: 10_000 }).toContain('Oswald Variable');
+    // Does not wait again for every change
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Film');
+    await expect.poll(() => texts(page), { timeout: 1500 }).toContain('Film');
+    const image = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+    const fallback = await image();
+    release();
+    await expect.poll(image).not.toBe(fallback);
+});
+
+test('saves without a font that never arrives', async ({ page }) => {
+    await open(page);
+    await more(page);
+    await page.route(/oswald.*\.woff2/, () => {});
+    await choose(page, 'Schriftart', 'Oswald');
+    expect((await save(page)).find(({ text }) => text === 'Codec')!.font).toContain('Oswald Variable');
 });
 
 test('fits into a narrow window', async ({ page }) => {

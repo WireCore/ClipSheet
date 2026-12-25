@@ -53,7 +53,9 @@ function setFont(ctx: Ctx, font: FontStyle, direction: 'ltr' | 'rtl') {
 }
 
 /** Puts texts one after the other and breaks lines at spaces, and inside of words that are longer than a line */
-function flow(ctx: Ctx, spans: Span[], maxWidth: number, lineHeight = LINE_HEIGHT): Block {
+function flow(ctx: Ctx, all: Span[], maxWidth: number, lineHeight = LINE_HEIGHT): Block {
+    // Empty ones must not make the lines higher
+    const spans = all.filter(({ text }) => text.trim());
     const size = Math.max(...spans.map(({ font }) => font.size));
     const pieces: Piece[] = [];
     let line = 0;
@@ -153,6 +155,9 @@ export const autoColors = (light: boolean) => ({
     value: light ? '#0A0A0A' : '#F4F4F4',
     stamp: '#FFFFFF',
 });
+
+/** The same for the free text on its dark plate */
+export const PLATE_COLORS = { label: '#C8C8C8', value: '#F4F4F4' };
 
 function isLight(hex: string): boolean {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -359,8 +364,8 @@ export function drawTop(ctx: Ctx, l: Layout, s: Settings, c: SheetContent, a: As
     if (c.text && s.textPlace === 'free') {
         const { label, value } = s.fonts;
         const spans = [
-            { text: c.text.label, font: label, color: label.color ?? '#C8C8C8' },
-            { text: c.text.value, font: value, color: value.color ?? '#F4F4F4' },
+            { text: c.text.label, font: label, color: label.color ?? PLATE_COLORS.label },
+            { text: c.text.value, font: value, color: value.color ?? PLATE_COLORS.value },
         ];
         const text = flow(ctx, spans, (0.8 * box.w) / l.scale);
         const plate = { offset: Math.max(12, s.padding + 8), x: 8, y: 4, radius: 4 };

@@ -45,6 +45,13 @@ describe('parseSettings', () => {
         expect(parseSettings({ background: 'red', borderColor: '#FFF' })).toEqual(DEFAULTS);
         expect(parseSettings({ stampPos: 'xx', format: 'gif' })).toEqual(DEFAULTS);
         expect(parseSettings({ pattern: 'a'.repeat(600) }).pattern).toHaveLength(500);
+        expect(parseSettings({ textLabel: 'a'.repeat(600) }).textLabel).toHaveLength(500);
+    });
+
+    it('tells an empty text label from the default one', () => {
+        expect(DEFAULTS.textLabel).toBeNull();
+        expect(parseSettings({ textLabel: '' }).textLabel).toBe('');
+        for (const textLabel of [null, undefined, 1, {}]) expect(parseSettings({ textLabel }).textLabel).toBeNull();
     });
 
     it('survives wrong shapes', () => {

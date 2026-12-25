@@ -139,6 +139,16 @@ test('the header has at least its minimum height, and padding on top of it', asy
     expect(await height({}, { name: LONG, meta: [] })).toBe(3 * 21);
 });
 
+test('an empty label takes no room, however large its font is', async ({ page }) => {
+    const large = { ...DEFAULTS.fonts, label: { ...DEFAULTS.fonts.label, size: 24 } };
+    const text = { label: '', value: 'Coast' };
+    for (const textPlace of ['header', 'free'] as const) {
+        const scene = { settings: { width, textPlace, fonts: large }, content: { meta: [], text } };
+        const plain = { settings: { width, textPlace }, content: { meta: [], text } };
+        expect(await page.evaluate(([a, b]) => window.drawing.same(a, b), [scene, plain] as const)).toBe(true);
+    }
+});
+
 test('frames are cropped around their centre', async ({ page }) => {
     // One cell of 180 x 180 at 20, 20
     const settings: Partial<Settings> = {

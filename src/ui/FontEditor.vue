@@ -2,7 +2,7 @@
 import { Field, SegmentedControl, SegmentedControlItem, Select, Slider, Switch } from '@wirecore/wirelayer-vue';
 import { computed, ref, toRaw } from 'vue';
 import { LIMITS, type FontKey, type FontStyle, type Settings } from '../core/settings';
-import { autoColors, onLight } from '../draw/sheet';
+import { autoColors, onLight, PLATE_COLORS } from '../draw/sheet';
 import { t } from '../i18n';
 import { useSettings } from '../store/settings';
 import ColorField from './ColorField.vue';
@@ -15,6 +15,11 @@ const font = computed(() => settings.fonts[part.value]);
 // Raw, because a reactive object inside of the settings could not be copied for saving
 const set = (patch: Partial<FontStyle>) =>
     change({ fonts: { ...toRaw(settings.fonts), [part.value]: { ...font.value, ...patch } } });
+// As the text is drawn: the free text lies on a dark plate
+const auto = computed(() => ({
+    ...autoColors(onLight(settings, settings.image)),
+    ...(settings.text && settings.textPlace === 'free' && PLATE_COLORS),
+}));
 
 const families: { value: FontKey; label: string }[] = [
     { value: 'mono', label: 'JetBrains Mono' },
@@ -63,7 +68,7 @@ const weights = computed(() => [
     <ColorField
         :key="part"
         :label="t('font.color')"
-        :auto="autoColors(onLight(settings, settings.image))[part]"
+        :auto="auto[part]"
         :model-value="font.color"
         @update:model-value="(color) => set({ color })"
     />
