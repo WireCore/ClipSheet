@@ -13,13 +13,6 @@ const DOWNLOAD_PAUSE = 150;
  */
 const fold = (name: string) => name.normalize().toUpperCase().toLowerCase();
 
-/** The spelling in the folder of a name that the folder has found; undefined if that is not certain */
-function spelling(listed: string[], name: string): string | undefined {
-    if (listed.includes(name)) return name;
-    const same = listed.filter((n) => fold(n) === fold(name));
-    return same.length === 1 ? same[0] : undefined;
-}
-
 /** Writes the files of one run, which never overwrite each other. Without a folder they are downloads. */
 export class Output {
     private written = new Set<string>();
@@ -59,18 +52,15 @@ export class Output {
         let dir = target;
         // The folder of a video exists, or it was removed in the meantime
         const create = this.settings.target === 'folder';
-        const real: string[] = [];
         for (const part of path) {
             const parent = dir;
             dir = await parent.getDirectoryHandle(part, { create });
-            const name = spelling(await list(parent), part);
-            if (name === undefined) this.unsure = true;
-            real.push(name ?? part);
+            if (!(await list(parent)).includes(part)) this.unsure = true;
         }
 
         // Read again for every file, because a run can take hours
         const listed = await list(dir);
-        const folder = real.join('/');
+        const folder = path.join('/');
         const before = this.before.get(folder) ?? new Set(this.unsure ? [] : listed);
         this.before.set(folder, before);
 
@@ -78,18 +68,12 @@ export class Output {
         const number = this.settings.existing === 'number';
         const taken = new Set<string>();
         let free: string;
-        let old: FileSystemFileHandle | undefined;
+        let old: FileSystemFileHandle | 'folder' | null;
         for (;;) {
             free = freeName(name, (n) => taken.has(n) || used(n) || (number && folded.has(fold(n))));
-            if (!(await find(dir, free))) break;
-            const existing = number ? undefined : spelling(listed, free);
-            // Opened by its listed name, so that it is certain which file this is
-            const file = existing !== undefined && before.has(existing) && (await find(dir, existing));
-            if (file && file !== 'folder') {
-                old = file;
-                free = existing!;
-                break;
-            }
+            old = await find(dir, free);
+            // Only the same name is certainly the same file
+            if (!old || (old !== 'folder' && !number && before.has(free) && listed.includes(free))) break;
             taken.add(free);
         }
 
