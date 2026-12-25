@@ -1,20 +1,54 @@
 # ClipSheet
 
-Turns a local video into a preview image, entirely in the browser. Videos are only read and never uploaded.
+Turns a video into one overview image: a grid of frames with their times, below a header with name, length and format. It runs entirely in the browser. Videos are only read and never uploaded.
 
-**Under construction.** Not usable yet.
+**Web address:** not published yet
+
+![ClipSheet with four test videos: the list on the left, the overview image in the middle, the settings on the right](docs/screenshot.png)
+
+- Opens single videos, many at once, or whole folders.
+- Grid, labels, fonts, colors, logo and background can be set and kept as templates. Every frame can be swapped for another one.
+- Saves JPG or PNG, on request with the single frames.
+- Eleven languages.
+
+## Privacy
+
+- Videos and images stay on your computer. The app loads its own files from the server it came from and contacts no other.
+- No tracking, no cookies, no account.
+- Your browser stores your settings, your templates and the pictures you chose for them. It does not store videos, results or file names.
+- Saved images contain no metadata.
+
+## Browsers
+
+| Browser        | State                                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Microsoft Edge | Version 159 on Windows 10: opened and saved H.264, H.265, WebM, AVI and WMV, a folder with 20 videos, and MP4 and MKV files over 10 GB |
+| Firefox        | Version 162 on Windows 10: the same with single files; choosing a folder is not tested                                                 |
+| Chrome         | Not tested yet                                                                                                                         |
+| Safari         | Not tested yet                                                                                                                         |
+
+These tests were driven by scripts and saved the images as downloads. Dialogs, drag and drop, and saving into a real folder still have to be tested by hand. Neither browser could decode H.265 itself, so it ran through the add-on described below; a browser with its own decoder is not tested. [tests/manual/acceptance.md](tests/manual/acceptance.md) has the details.
+
+## Limits
+
+- AVI, WMV, FLV, MPG, and H.265 where the browser cannot decode it, need an add-on of 4.6 MB. The app loads it from its own server with the first such video. Without a connection these formats only work after that.
+- Apart from that, the app needs no connection once it has loaded, as long as the page stays open. In the installed Firefox, only saving was tested without a connection, not opening another video.
+- Saving into a folder needs a browser that gives web pages access to folders. In all others the images are saved as downloads.
+- The add-on cannot decode AV1. Such videos depend on the browser.
 
 ## Development
 
-Node 22 and npm. The browser tests run in the official Playwright Docker image.
+Needs Node 22.13 or later. The browser tests also need Docker and about 3 GB of free memory.
 
 ```sh
-npm install
-npm run dev
-npm run build
-npm test
-npm run e2e
+npm ci
+npm run dev     # local server
+npm run build   # the finished app in dist
+npm test        # unit tests
+npm run e2e     # browser tests in the Playwright image
 ```
+
+`dist` contains only static files, which any web server can deliver from any folder. See [CONTRIBUTING.md](CONTRIBUTING.md) for all checks and for releases, and [SECURITY.md](SECURITY.md) for reporting a vulnerability.
 
 ## License
 

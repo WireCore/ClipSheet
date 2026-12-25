@@ -359,7 +359,7 @@ test('a complete run sends and stores nothing about the videos', async ({ page, 
         const url = request.url();
         expect(url.startsWith(baseURL!), url).toBe(true);
         // Only files of the app: no parameters, and no name that something could be hidden in
-        expect(url.slice(baseURL!.length)).toMatch(/^(#?|mode\.js|assets\/[\w.-]+\.(js|css|woff2|wasm|md))$/);
+        expect(url.slice(baseURL!.length)).toMatch(/^(#?|mode\.js|icon\.svg|assets\/[\w.-]+\.(js|css|woff2|wasm|md))$/);
         expect(request.method(), url).toBe('GET');
         expect(request.postDataBuffer(), url).toBeNull();
         expect(decodeURIComponent(url + JSON.stringify(await request.allHeaders()))).not.toContain(SECRET);
