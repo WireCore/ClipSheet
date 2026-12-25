@@ -45,6 +45,5 @@ export default defineConfig(({ mode }) => ({
         environment: 'node',
         include: ['tests/unit/**/*.test.ts'],
         maxWorkers: 1,
-        passWithNoTests: true,
     },
 }));
