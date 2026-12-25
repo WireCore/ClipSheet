@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import { CONTACT } from '../src/core/contact.ts';
 import { check as checkLicenses } from './check-licenses.ts';
 
+// shortcut: text in UTF-16 is not seen, decode such files if the project ever has some
 // None of these patterns matches its own source, so this file needs no exception
 const PRIVATE: Record<string, RegExp> = {
     'local path': /\/home\/[\w.-]*|\/mnt\/c[\w./-]*/g,
     'link to a chat': /claude\.ai\/[\w./-]*/g,
-    'e-mail address': /[\w.%+-]+@[a-z\d][a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}/gi,
+    'e-mail address': /[\w.%+-]+@[a-z\d][a-z\d-]*(?:\.[a-z\d-]+)*\.[a-z]{2,}/gi,
     key: new RegExp(
         [
             '-----BEGIN [A-Z ]*PRIVATE KEY',
@@ -38,18 +39,18 @@ const ALLOWED = [
 
 const MESSAGE = 'message or author';
 
-/** Everything private in all commits of the repository in the folder `root`: messages, authors, file names, content */
+/** Everything private in all commits (messages, authors, file names, content) and tags of the repository in `root` */
 function checkHistory(root: string): string[] {
     const git = (...args: string[]) =>
-        execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+        execFileSync('git', ['-c', 'core.quotePath=false', '-c', 'log.showRoot=true', ...args], {
             cwd: root,
             encoding: 'utf8',
             maxBuffer: 2 ** 29,
         });
     if (git('rev-parse', '--is-shallow-repository').trim() !== 'false')
         return ['the Git history is incomplete, run git fetch --unshallow'];
-    // --text: also what is inside of binary files; -m: also what only a merge added
-    const complete = ['--all', '--text', '-m', '--no-mailmap'];
+    // Also what is inside of binary files and what only a merge added
+    const complete = ['--all', '--text', '--diff-merges=separate', '--no-mailmap'];
     // Whatever the user has configured
     const plain = [
         '--no-renames',
@@ -61,6 +62,11 @@ function checkHistory(root: string): string[] {
     ];
     const log = git('log', '-p', '--format=fuller', ...complete, ...plain);
     const hits = new Set<string>();
+    const search = (line: string, place: string) => {
+        for (const [what, pattern] of Object.entries(PRIVATE))
+            for (const [found] of line.matchAll(pattern))
+                if (!ALLOWED.some((one) => one.test(found))) hits.add(`${place}: ${what} ${found}`);
+    };
     let commit = '';
     let file = '';
     for (const line of log.split('\n')) {
@@ -69,10 +75,14 @@ function checkHistory(root: string): string[] {
         file = /^diff --git a\/(.*) b\/\1$/.exec(line)?.[1] ?? file;
         // Removed and unchanged lines were added by an earlier commit
         if (file !== MESSAGE && /^[- ]/.test(line)) continue;
-        for (const [what, pattern] of Object.entries(PRIVATE))
-            for (const [found] of line.matchAll(pattern))
-                if (!ALLOWED.some((one) => one.test(found))) hits.add(`${commit} ${file}: ${what} ${found}`);
+        search(line, `${commit} ${file}`);
     }
+    // The log shows the commit of a tag, but not its own message and author
+    for (const tag of git('tag', '--no-column').split('\n').filter(Boolean))
+        search(
+            git('for-each-ref', '--format=%(refname) %(taggername) %(taggeremail) %(contents)', `refs/tags/${tag}`),
+            `tag ${tag}`
+        );
     return [...hits];
 }
 
@@ -84,6 +94,9 @@ export function check(root: string, contact = CONTACT): string[] {
         problems.push('src/core/contact.ts: name and contact for the privacy page are missing');
     if (!/^\*\*Web address:\*\* <https:\/\/[^\s>]+>$/m.test(read('README.md').toString()))
         problems.push('README.md: the web address is missing, expected **Web address:** <https://...>');
+    for (const file of ['src/ui/pages/LicensesPage.vue', 'THIRD_PARTY_NOTICES.md'])
+        if (read(file).includes('/tree/main/tools/ffmpeg'))
+            problems.push(`${file}: the link to the FFmpeg build recipe has to point to the tag of the release`);
     const core = 'src/engine/ffmpeg-core';
     const sum = createHash('sha256')
         .update(read(`${core}/ffmpeg-core.wasm`))

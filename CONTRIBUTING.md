@@ -25,12 +25,16 @@ npm run e2e
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
 - Commit with the [noreply address](https://docs.github.com/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address) that GitHub gives you. The release check rejects every other e-mail address in the history.
 
+## Merging
+
+For maintainers. Before merging a pull request, check the author and committer addresses of its commits (`git log --format='%ae %ce' main..branch`) and addresses in their messages. They become part of the history, which the release check reads, and other addresses than GitHub's noreply ones make it fail.
+
 ## Releasing
 
-For maintainers. The order matters.
+For maintainers. The order matters: whoever makes the repository public already distributes the FFmpeg core in it, and the LGPL requires that its source code is available from then on.
 
 1. Fill in what is missing: the contact in `src/core/contact.ts`, the web address in `README.md` as `**Web address:** <https://...>`, and the version in `package.json`.
-2. Let the link to the FFmpeg build recipe point to the tag of this release instead of `main`, in `src/ui/pages/LicensesPage.vue` and in `THIRD_PARTY_NOTICES.md`: `tree/v1.0.0/tools/ffmpeg`. The recipe has to fit the core that is published.
+2. Let the link to the FFmpeg build recipe point to the tag of this release, in `src/ui/pages/LicensesPage.vue` and in `THIRD_PARTY_NOTICES.md`: `tree/v1.0.0/tools/ffmpeg`. The recipe has to fit the core that is published.
 3. Commit, then check the complete history before anything is pushed:
 
     ```sh
@@ -40,11 +44,13 @@ For maintainers. The order matters.
     ```
 
 4. Push to `main` and wait until CI has passed.
-5. Only for the first release: make the repository public. In its settings, choose "GitHub Actions" as the source of Pages, enter the domain if it has its own, and switch on private vulnerability reporting, secret scanning and the protection of `main`.
-6. Create the release with its tag. Attach the source code of FFmpeg `n9.1`, `ffmpeg-9.1.tar.xz`, after comparing its checksum with [tools/ffmpeg](tools/ffmpeg/README.md). The LGPL requires that whoever gets the core can get its source, too, so do this before publishing the app, and with every release.
+5. Create the release on GitHub, with a new tag on this commit. Attach the source code of FFmpeg `n9.1`, `ffmpeg-9.1.tar.xz`, after comparing its checksum with [tools/ffmpeg](tools/ffmpeg/README.md). This works while the repository is private. If you make the tag with Git instead, repeat the release check before pushing it.
+6. Only for the first release: make the repository public. Then, in its settings, choose "GitHub Actions" as the source of Pages, enter the domain if it has its own, and switch on private vulnerability reporting and secret scanning. Protect `main` against force pushes and deletion, but do not require pull requests, so that step 4 still works.
 7. Start the workflow "Pages" on `main` by hand. It runs the release check again, builds the app and publishes `dist` as it is.
 8. Test the published app: `BASE_URL=https://... npm run e2e -- smoke privacy`, and open an AVI file by hand.
 
-`npm run release:check` fails when the contact or the web address is missing, when `ffmpeg-core.wasm` does not fit its recorded checksum, when a license is not allowed or not listed, or when any commit of any branch contains a local path, a link to a chat, an e-mail address or a key. It looks at messages, authors, file names and contents, and names commit and file. The few exceptions are at the top of `tools/release-check.ts`. It does not see uncommitted changes, and it does not know whether a link works.
+Later releases: the repository is public, so a push or a merge already distributes. If the FFmpeg core has changed, attach the source code of its version to the latest release before that. Attach it to the new release, too, as in step 5. In step 2 the link still names the previous tag, which the release check does not notice.
+
+`npm run release:check` fails when the contact or the web address is missing, when a link to the build recipe still follows `main`, when `ffmpeg-core.wasm` does not fit its recorded checksum, when a license is not allowed or not listed, or when any commit or tag contains a local path, a link to a chat, an e-mail address or a key. It looks at messages, authors, file names and contents, and names the commit and file or the tag. The few exceptions are at the top of `tools/release-check.ts`. It does not see uncommitted changes or text in UTF-16, and it does not know whether a link works.
 
 Gitleaks knows many more kinds of keys. It is a separate step because it needs Docker and a download, and because its answer only helps before the first push. After that, GitHub's secret scanning does this work.

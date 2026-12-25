@@ -32,7 +32,7 @@ These tests were driven by scripts and saved the images as downloads. Dialogs, d
 ## Limits
 
 - AVI, WMV, FLV, MPG, and H.265 where the browser cannot decode it, need an add-on of 4.6 MB. The app loads it from its own server with the first such video. Without a connection these formats only work after that.
-- Apart from that, the app needs no connection once it has loaded, as long as the page stays open. In the installed Firefox, only saving was tested without a connection, not opening another video.
+- Everything else, such as languages and fonts, is loaded in the background after the start. Once that is done, the app needs no connection as long as the page stays open. If the browser is set to save data, these parts are only loaded when they are needed. In the installed Firefox, only saving was tested without a connection, not opening another video.
 - Saving into a folder needs a browser that gives web pages access to folders. In all others the images are saved as downloads.
 - The add-on cannot decode AV1. Such videos depend on the browser.
 
