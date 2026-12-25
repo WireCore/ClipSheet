@@ -59,11 +59,10 @@ async function removeSelected() {
 </script>
 
 <template>
-    <!-- No scroll anchor in the narrow layout: the preview above grows while it is read and would be pushed away -->
     <nav
         ref="root"
         :aria-label="t('list.title')"
-        class="flex shrink-0 flex-col gap-2 border-line bg-card p-3 max-wide:order-3 max-wide:border-t max-wide:[overflow-anchor:none] wide:w-[272px] wide:overflow-y-auto wide:border-e"
+        class="flex shrink-0 flex-col gap-2 border-line bg-card p-3 max-wide:border-t wide:w-[272px] wide:overflow-y-auto wide:border-e"
     >
         <div class="flex h-9 shrink-0 items-center justify-between ps-1.5">
             <h2 class="text-[13px] font-semibold text-muted">{{ t('list.title') }}</h2>
@@ -76,14 +75,15 @@ async function removeSelected() {
             </Menu>
         </div>
         <SearchField v-model="query" as="div" :label="t('list.search')" :placeholder="t('list.search')" />
-        <div class="flex min-h-8 shrink-0 items-center gap-1.5 ps-1">
+        <div class="flex min-h-8 shrink-0 items-center gap-1.5">
             <Checkbox
                 :checked="all"
                 :disabled="!shown.length"
                 :aria-label="t('list.selectAll')"
+                class="px-[5px] py-1.5"
                 @update:checked="(on) => select(shown, on === true)"
             />
-            <span role="status" class="ps-1.5 text-[13px] text-muted">
+            <span role="status" class="ps-px text-[13px] text-muted">
                 {{
                     selected.size
                         ? t('list.selected', { count: selected.size, total: list.length })
@@ -95,19 +95,19 @@ async function removeSelected() {
             <li
                 v-for="video in shown"
                 :key="video.id"
-                class="flex items-center rounded-lg ps-1 hover:bg-line"
-                :class="{ 'bg-line': video.id === current?.id }"
+                class="flex items-center rounded-lg hover:bg-line"
+                :class="{ 'bg-line outline-[Highlight] forced-colors:outline-2': video.id === current?.id }"
             >
                 <Checkbox
                     :checked="selected.has(video.id)"
                     :aria-label="t('list.select', { name: video.file.name })"
-                    class="py-3"
+                    class="px-[5px] py-3"
                     @update:checked="(on) => select([video], on === true)"
                 />
                 <button
                     type="button"
                     :aria-current="video.id === current?.id"
-                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 ps-2.5 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg"
+                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 ps-1 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg"
                     @click="choose(video)"
                 >
                     <span
@@ -133,10 +133,10 @@ async function removeSelected() {
                 </button>
             </li>
         </ul>
-        <p role="status" class="ps-1.5 text-[13px] leading-normal text-muted empty:hidden">
+        <p role="status" class="ps-1.5 text-[13px] leading-normal text-muted empty:-mt-2">
             {{ shown.length ? '' : t('list.noMatch') }}
         </p>
-        <p role="status" class="ps-1.5 text-[13px] leading-normal text-warn empty:hidden">
+        <p role="status" class="ps-1.5 text-[13px] leading-normal text-warn empty:-mt-2">
             {{ nothingFound ? t('start.noVideos') : '' }}
         </p>
         <div v-if="selected.size" class="flex flex-col gap-2 rounded-xl border border-line-2 p-3">

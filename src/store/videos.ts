@@ -139,7 +139,8 @@ async function work() {
     const own = (running = new AbortController());
     try {
         for (let step; (step = nextStep(own.signal)); own.signal.throwIfAborted())
-            await step.finally(() => (moduleLoading.value = false));
+            // Not after an abort: the module is still being fetched, and the next request waits for it
+            await step.then(() => (moduleLoading.value = false));
         running = busyWith = null;
     } catch (error) {
         if (!own.signal.aborted) throw error;
@@ -231,6 +232,7 @@ watch(
     () => {
         dropFrames();
         complete.value = null;
+        moduleLoading.value = false;
         void work();
     },
     { flush: 'sync' }

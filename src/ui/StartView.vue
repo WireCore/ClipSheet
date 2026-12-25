@@ -54,7 +54,7 @@ const cells = [1, 2, 3, 4, 5].flatMap((row) =>
                         {{ t('start.openFolder') }}
                     </Button>
                 </div>
-                <p role="status" class="text-warn empty:hidden">{{ nothingFound ? t('start.noVideos') : '' }}</p>
+                <p role="status" class="text-warn empty:-mt-6">{{ nothingFound ? t('start.noVideos') : '' }}</p>
                 <FormatList class="max-w-[330px]" />
             </div>
         </div>

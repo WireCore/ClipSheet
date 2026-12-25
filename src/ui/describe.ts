@@ -1,5 +1,12 @@
 import type { Template } from '../core/templates';
 import { lang, t } from '../i18n';
+import type { Status } from '../store/batch';
+
+export function batchTitle(status: Status): string {
+    if (status === 'paused') return t('batch.titlePaused');
+    if (status === 'done') return t('batch.titleDone');
+    return t(status === 'cancelled' ? 'save.cancelled' : 'batch.title');
+}
 
 /** What is special about a template of the user, or else what it writes on the sheet; and the format */
 export function describe({ settings: s, image, logo }: Template): string {

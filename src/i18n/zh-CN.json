@@ -341,6 +341,7 @@
     "batch.failedCount": {
         "other": "失败 {count} 个"
     },
+    "batch.added": "已添加新视频。这次不会保存它们，之后它们会在列表中。",
     "batch.place": "保存位置：{folder}",
     "batch.log": "下载日志",
     "batch.changeFolder": "更改文件夹",
@@ -358,6 +359,7 @@
     "batch.downloads": "下载文件夹",
     "batch.logTitle": "ClipSheet 日志",
     "batch.stopped.denied": "请点击“继续”并允许访问该文件夹，或选择其他文件夹。之后会从这个视频继续。",
+    "batch.stopped.refused": "访问再次被拒绝。如果浏览器不再询问，请选择其他文件夹。",
     "batch.stopped.full": "请在磁盘上腾出空间并点击“继续”，或选择其他文件夹。之后会从这个视频继续。",
     "batch.stopped.gone": "请重新连接磁盘并点击“继续”，或选择其他文件夹。之后会从这个视频继续。",
     "batch.reading": {

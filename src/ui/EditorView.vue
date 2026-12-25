@@ -1,5 +1,10 @@
+<script lang="ts">
+/** Outlives this view, which a run of many videos replaces */
+const tab = ref('grid');
+</script>
+
 <script setup lang="ts">
-import { Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@wirecore/wirelayer-vue';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { useSettings } from '../store/settings';
@@ -7,6 +12,7 @@ import { useVideos } from '../store/videos';
 import PresetDialog from './dialogs/PresetDialog.vue';
 import { focusHeading } from './focus';
 import FrameBar from './FrameBar.vue';
+import { useMedia } from './media';
 import ModuleNotice from './ModuleNotice.vue';
 import SaveArea from './SaveArea.vue';
 import SheetPreview from './SheetPreview.vue';
@@ -32,11 +38,25 @@ const state = computed(() => {
     return reading.value ? t('preview.reading') : '';
 });
 
+/** The breakpoint `wide`: list, preview and settings side by side; otherwise the list comes last, also for Tab */
+const wide = useMedia('(min-width: 69rem)');
+/** Narrow: notices lie at the lower edge of the window instead of moving the controls below the preview */
+const noticesBelow = useMedia('(width < 69rem) and (height >= 30rem)');
+// What moves within the page loses the focus
+watch([wide, noticesBelow], async () => {
+    const focused = document.activeElement;
+    await nextTick();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+});
+
 const main = ref<HTMLElement>();
 /** In the narrow layout the preview is far above the list */
 async function showPreview() {
-    // The breakpoint `wide`
-    if (matchMedia('(min-width: 69rem)').matches) return;
+    if (wide.value) return;
+    // On the way the browser would keep the list in place while the preview changes, and miss the target
+    const { style } = document.documentElement;
+    style.setProperty('overflow-anchor', 'none');
+    window.addEventListener('scrollend', () => style.removeProperty('overflow-anchor'), { once: true });
     await nextTick();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     main.value?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
@@ -71,7 +91,7 @@ function dismissNotice() {
 
 <template>
     <div class="flex flex-1 flex-col wide:h-[calc(100dvh-3.5rem)] wide:flex-none wide:flex-row">
-        <VideoList @choose="showPreview" />
+        <Teleport defer to="#list-below" :disabled="wide"><VideoList @choose="showPreview" /></Teleport>
         <main
             ref="main"
             class="flex min-w-0 flex-col gap-4 bg-bg-2 p-4 sm:px-6 sm:py-5 wide:flex-1 wide:overflow-y-auto"
@@ -88,11 +108,13 @@ function dismissNotice() {
                     </h1>
                     <span class="text-[13px] text-muted">{{ size }}</span>
                 </div>
-                <ModuleNotice v-if="noticeShown" :progress="reading ? progress : null" @dismiss="dismissNotice" />
+                <Teleport defer to="#notices" :disabled="!noticesBelow">
+                    <ModuleNotice v-if="noticeShown" :progress="reading ? progress : null" @dismiss="dismissNotice" />
+                </Teleport>
                 <SheetPreview
-                    v-if="current.info"
                     v-model="frame"
                     v-model:problem="problem"
+                    :notices-below="noticesBelow"
                     :file="current.file"
                     :info="current.info"
                 >
@@ -105,11 +127,12 @@ function dismissNotice() {
                         @reset="reset(frame)"
                         @close="closeFrame"
                     />
-                    <p v-else class="text-center text-[13px] text-muted" :aria-hidden="reading">
-                        {{ reading ? t('preview.reading') : t('preview.hint') }}
+                    <!-- One on top of the other, because one of them may need two lines -->
+                    <p v-else class="grid text-center text-[13px] text-muted *:[grid-area:1/1]" :aria-hidden="reading">
+                        <span :class="{ invisible: !reading }">{{ t('preview.reading') }}</span>
+                        <span :class="{ invisible: reading }">{{ t('preview.hint') }}</span>
                     </p>
                 </SheetPreview>
-                <Skeleton v-else class="mx-auto aspect-video h-auto! w-full max-w-[820px]" />
             </template>
         </main>
         <aside
@@ -118,7 +141,7 @@ function dismissNotice() {
         >
             <div class="flex flex-col gap-4 px-5 py-4 wide:min-h-0 wide:flex-1 wide:overflow-y-auto">
                 <PresetDialog />
-                <Tabs default-value="grid" :label="t('editor.settings')">
+                <Tabs v-model="tab" :label="t('editor.settings')">
                     <TabsList class="justify-between gap-2!">
                         <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>
                         <TabsTrigger value="text">{{ t('tab.text') }}</TabsTrigger>
@@ -133,5 +156,10 @@ function dismissNotice() {
             </div>
             <SaveArea :locked="locked" />
         </aside>
+        <div id="list-below" class="contents" />
+        <div
+            id="notices"
+            class="sticky bottom-0 z-10 flex flex-col gap-2 has-[*]:p-3 has-[*]:drop-shadow-lg wide:hidden"
+        />
     </div>
 </template>

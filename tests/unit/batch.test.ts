@@ -257,6 +257,14 @@ test('without access it starts paused and reads nothing', async () => {
     expect(batch.status.value).toBe('paused');
     expect(batch.problem.value).toBe('save.error.denied');
     expect(exportSheet).not.toHaveBeenCalled();
+    // Every further refusal can be told apart from the one before
+    expect(batch.refused.value).toBe(0);
+    for (const times of [1, 2]) {
+        batch.resume();
+        await tick();
+        expect(batch.status.value).toBe('paused');
+        expect(batch.refused.value).toBe(times);
+    }
     batch.cancel();
     await tick();
     await done;

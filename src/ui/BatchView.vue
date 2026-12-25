@@ -1,28 +1,26 @@
 <script setup lang="ts">
 import { Alert, Badge, Button, Progress } from '@wirecore/wirelayer-vue';
-import { computed, nextTick, watch, watchEffect } from 'vue';
+import { computed, nextTick, ref, watch, watchEffect } from 'vue';
 import { bytes, clock } from '../core/format';
 import { logText, resultText, stateText } from '../core/log';
 import { download } from '../files/output';
 import { lang, t } from '../i18n';
 import { useBatch, type Job } from '../store/batch';
 import { imageName } from '../store/save';
+import { useVideos } from '../store/videos';
 import { percent } from './controls';
+import { batchTitle } from './describe';
 import { focusHeading } from './focus';
 import { Download, Film, Folder, Pause, Warning } from './icons';
 import PageLinks from './PageLinks.vue';
 
-const { jobs, status, problem, begun, target, pause, resume, cancel, changeFolder, close } = useBatch();
+const { jobs, status, problem, refused, begun, target, pause, resume, cancel, changeFolder, close } = useBatch();
 
 const active = computed(() => status.value === 'running' || status.value === 'paused');
 const settings = computed(() => begun.value!.settings);
 const frames = computed(() => settings.value.cols * settings.value.rows);
 
-const title = computed(() => {
-    if (status.value === 'paused') return t('batch.titlePaused');
-    if (status.value === 'done') return t('batch.titleDone');
-    return t(status.value === 'cancelled' ? 'save.cancelled' : 'batch.title');
-});
+const title = computed(() => batchTitle(status.value));
 const summary = computed(() => {
     const { cols, rows, format } = settings.value;
     const { template } = begun.value!;
@@ -60,6 +58,14 @@ const place = computed(() => {
     if (target.value.beside) return t('save.beside');
     return target.value.folder?.name ?? t('batch.downloads');
 });
+
+const { list } = useVideos();
+/** How often videos were dropped, which the run does not contain */
+const added = ref(0);
+watch(
+    () => list.value.length,
+    () => added.value++
+);
 
 const VARIANTS = { waiting: 'soft', running: 'info', saved: 'success', skipped: 'warn', failed: 'danger' } as const;
 const state = (job: Job) =>
@@ -107,6 +113,9 @@ watch(active, async () => {
                     {{ title }}
                 </h1>
                 <p class="text-[15px] leading-normal wrap-anywhere text-muted">{{ summary }}</p>
+                <div role="status" class="empty:-mt-1.5">
+                    <p v-if="added" :key="added" class="text-pretty">{{ t('batch.added') }}</p>
+                </div>
             </div>
             <div class="flex gap-2">
                 <template v-if="active">
@@ -138,8 +147,11 @@ watch(active, async () => {
                 :value-text="() => counts"
                 :classes="{ range: 'transition-none' }"
             />
-            <Alert v-if="problem" status="danger" :title="t(`${problem}.title`)">
-                <p class="text-pretty">{{ t(problem.replace('save.error', 'batch.stopped')) }}</p>
+            <!-- A new one after every refusal, so that it is announced again -->
+            <Alert v-if="problem" :key="refused" status="danger" :title="t(`${problem}.title`)">
+                <p class="text-pretty">
+                    {{ t(refused ? 'batch.stopped.refused' : problem.replace('save.error', 'batch.stopped')) }}
+                </p>
             </Alert>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span class="flex min-w-0 flex-[1_1_260px] items-center gap-2 text-muted">

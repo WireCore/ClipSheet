@@ -357,6 +357,7 @@
         "one": "{count} başarısız",
         "other": "{count} başarısız"
     },
+    "batch.added": "Yeni videolar eklendi. Bu sefer kaydedilmezler, ancak sonra listede olurlar.",
     "batch.place": "Kayıt yeri: {folder}",
     "batch.log": "Günlüğü indir",
     "batch.changeFolder": "Klasörü değiştir",
@@ -374,6 +375,7 @@
     "batch.downloads": "İndirilenler klasörü",
     "batch.logTitle": "ClipSheet günlüğü",
     "batch.stopped.denied": "“Devam et” düğmesine tıklayıp klasöre erişime izin verin veya başka bir klasör seçin. Ardından bu videoyla devam edilir.",
+    "batch.stopped.refused": "Erişim yine reddedildi. Tarayıcı artık sormuyorsa başka bir klasör seçin.",
     "batch.stopped.full": "Sürücüde yer açıp “Devam et” düğmesine tıklayın veya başka bir klasör seçin. Ardından bu videoyla devam edilir.",
     "batch.stopped.gone": "Sürücüyü yeniden bağlayıp “Devam et” düğmesine tıklayın veya başka bir klasör seçin. Ardından bu videoyla devam edilir.",
     "batch.reading": {

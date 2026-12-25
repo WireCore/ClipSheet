@@ -250,7 +250,7 @@
     "save.extensionOwn": "Précédée d’une extension libre",
     "save.ownExtension": "Extension libre",
     "save.existing": "Si le fichier existe déjà",
-    "save.number": "Le garder et numéroter le nouveau",
+    "save.number": "Garder et numéroter le nouveau",
     "save.overwrite": "Le remplacer",
     "save.keepTree": "Conserver les sous-dossiers",
     "save.keepTreeHint": "Même structure que pour les vidéos",
@@ -373,6 +373,7 @@
         "many": "{count} échecs",
         "other": "{count} échecs"
     },
+    "batch.added": "Nouvelles vidéos ajoutées. Elles ne sont pas enregistrées cette fois-ci, mais seront ensuite dans la liste.",
     "batch.place": "Emplacement\u00a0: {folder}",
     "batch.log": "Télécharger le journal",
     "batch.changeFolder": "Changer de dossier",
@@ -390,6 +391,7 @@
     "batch.downloads": "Dossier de téléchargement",
     "batch.logTitle": "Journal de ClipSheet",
     "batch.stopped.denied": "Cliquez sur «\u00a0Continuer\u00a0» et autorisez l’accès au dossier, ou choisissez-en un autre. L’enregistrement reprendra ensuite avec cette vidéo.",
+    "batch.stopped.refused": "L’accès a de nouveau été refusé. Si le navigateur ne pose plus la question, choisissez un autre dossier.",
     "batch.stopped.full": "Libérez de la place sur le disque et cliquez sur «\u00a0Continuer\u00a0», ou choisissez un autre dossier. L’enregistrement reprendra ensuite avec cette vidéo.",
     "batch.stopped.gone": "Reconnectez le disque et cliquez sur «\u00a0Continuer\u00a0», ou choisissez un autre dossier. L’enregistrement reprendra ensuite avec cette vidéo.",
     "batch.reading": {

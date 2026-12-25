@@ -162,7 +162,7 @@ const field = ref<HTMLElement>();
                                     :data-row="row.id"
                                     :aria-pressed="presetId === row.id"
                                     :aria-disabled="locked"
-                                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-xl border border-line-2 px-3 py-[9px] text-start hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:cursor-wait aria-disabled:opacity-60 aria-pressed:border-fg"
+                                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-xl border border-line-2 px-3 py-[9px] text-start hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:cursor-wait aria-disabled:opacity-60 aria-pressed:border-fg forced-colors:aria-pressed:border-[Highlight]"
                                     @click="locked || choose(row.id)"
                                 >
                                     <span

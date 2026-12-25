@@ -116,8 +116,8 @@ const crops = computed<{ value: Settings['crop']; label: string }[]>(() => [
             {{ t('editor.more') }}
             <Down class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': more }" />
         </Button>
-        <Collapse id="grid-more" :open="more">
-            <section class="flex flex-col gap-3 border-t border-line pt-3.5">
+        <Collapse id="grid-more" :open="more" class="-mx-1">
+            <section class="mx-1 flex flex-col gap-3 border-t border-line pt-3.5">
                 <h3 class="text-[13px] font-semibold text-muted">{{ t('size.title') }}</h3>
                 <Switch
                     :checked="settings.fixedSize"
@@ -158,7 +158,7 @@ const crops = computed<{ value: Settings['crop']; label: string }[]>(() => [
                     </Switch>
                 </template>
             </section>
-            <section class="mt-3.5 flex flex-col gap-3 border-t border-line pt-3.5 pb-1">
+            <section class="mx-1 mt-3.5 flex flex-col gap-3 border-t border-line pt-3.5 pb-1">
                 <h3 class="text-[13px] font-semibold text-muted">{{ t('crop.title') }}</h3>
                 <Slider v-bind="slider('padding')" :step="2" :label="t('crop.padding')" :format-value="px" />
                 <Field :label="t('crop.frames')">

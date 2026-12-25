@@ -32,7 +32,7 @@ export interface Job {
     /** Start of the keys of the texts */
     error: string | null;
 }
-type Status = 'idle' | 'running' | 'paused' | 'done' | 'cancelled';
+export type Status = 'idle' | 'running' | 'paused' | 'done' | 'cancelled';
 /** Without a folder: beside the videos, or as downloads */
 interface Target {
     folder: FileSystemDirectoryHandle | null;
@@ -46,9 +46,13 @@ const jobs = ref<Job[]>([]);
 const status = ref<Status>('idle');
 /** Why nothing can be written at all, as the start of the keys of the texts. The run is paused until that changes. */
 const problem = ref<string | null>(null);
+/** How often access to the folder was refused again since the run was paused for that */
+const refused = ref(0);
 /** What the run was started with; `template` is null for settings of the user's own */
 const begun = shallowRef<{ template: string | null; settings: Settings } | null>(null);
 const target = shallowRef<Target>({ folder: null, beside: false });
+
+const DENIED = 'save.error.denied';
 
 let controller: AbortController | null = null;
 /** There while the run is paused */
@@ -57,9 +61,15 @@ let gate: { opened: Promise<void>; open(): void } | null = null;
 function halt(reason: string | null) {
     status.value = 'paused';
     problem.value = reason;
+    refused.value = 0;
     if (gate) return;
     let open!: () => void;
     gate = { opened: new Promise((resolve) => (open = resolve)), open };
+}
+
+function deny() {
+    if (problem.value === DENIED) refused.value++;
+    else halt(DENIED);
 }
 
 function go() {
@@ -127,7 +137,7 @@ async function start(videos: Video[]): Promise<void> {
         }));
         begun.value = { template, settings: look.s };
         status.value = 'running';
-        if (!access) halt('save.error.denied');
+        if (!access) halt(DENIED);
         await run(copies, look, (controller = new AbortController()).signal);
     } catch (error) {
         single.value = { kind: 'failed', error: writeError(error), video: '', written: 0 };
@@ -227,6 +237,8 @@ function pause() {
 /** Has to be called directly in the click, because the browser may ask for access again */
 async function resume() {
     if (!problem.value || (await allowed(jobs.value.map(({ video }) => video)))) go();
+    // Not if the run was cancelled in the meantime
+    else if (gate) deny();
 }
 
 /** For what is written from now on; a video that has been started is finished in the folder before */
@@ -238,7 +250,7 @@ async function changeFolder(): Promise<void> {
         if (problem.value) go();
     } catch {
         // The browser did not even show the dialog
-        if (gate || status.value === 'running') halt('save.error.denied');
+        if (gate || status.value === 'running') deny();
     }
 }
 
@@ -253,6 +265,7 @@ export function useBatch(): {
     jobs: Ref<Job[]>;
     status: Ref<Status>;
     problem: Ref<string | null>;
+    refused: Ref<number>;
     /** What the run was started with */
     begun: Ref<{ template: string | null; settings: Settings } | null>;
     target: Ref<Target>;
@@ -267,6 +280,7 @@ export function useBatch(): {
         jobs,
         status,
         problem,
+        refused,
         begun,
         target,
         start,

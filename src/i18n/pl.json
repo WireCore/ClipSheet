@@ -389,6 +389,7 @@
         "many": "nie udało się: {count}",
         "other": "nie udało się: {count}"
     },
+    "batch.added": "Dodano nowe filmy. Tym razem nie są zapisywane, ale potem będą na liście.",
     "batch.place": "Miejsce zapisu: {folder}",
     "batch.log": "Pobierz dziennik",
     "batch.changeFolder": "Zmień folder",
@@ -406,6 +407,7 @@
     "batch.downloads": "Folder pobranych plików",
     "batch.logTitle": "Dziennik ClipSheet",
     "batch.stopped.denied": "Kliknij „Kontynuuj” i zezwól na dostęp do folderu albo wybierz inny. Potem zapis będzie kontynuowany od tego filmu.",
+    "batch.stopped.refused": "Ponownie odmówiono dostępu. Jeśli przeglądarka już nie pyta, wybierz inny folder.",
     "batch.stopped.full": "Zwolnij miejsce na dysku i kliknij „Kontynuuj” albo wybierz inny folder. Potem zapis będzie kontynuowany od tego filmu.",
     "batch.stopped.gone": "Podłącz ponownie dysk i kliknij „Kontynuuj” albo wybierz inny folder. Potem zapis będzie kontynuowany od tego filmu.",
     "batch.reading": {

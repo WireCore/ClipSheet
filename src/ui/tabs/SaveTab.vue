@@ -125,8 +125,8 @@ const existing = computed<{ value: Settings['existing']; label: string }[]>(() =
             {{ t('editor.more') }}
             <Down class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': more }" />
         </Button>
-        <Collapse id="save-more" :open="more">
-            <section class="flex flex-col gap-3 border-t border-line pt-3.5 pb-1">
+        <Collapse id="save-more" :open="more" class="-mx-1">
+            <section class="mx-1 flex flex-col gap-3 border-t border-line pt-3.5 pb-1">
                 <h3 class="text-[13px] font-semibold text-muted">{{ t('save.files') }}</h3>
                 <Field :label="t('save.extension')">
                     <Select

@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const CODES = ['de', 'en', 'ru', 'fr', 'es', 'it', 'ar', 'pt-BR', 'tr', 'pl', 'zh-CN'] as const;
@@ -66,6 +66,41 @@ async function fits(page: Page, state: string) {
     for (const size of SIZES.toReversed()) {
         await page.setViewportSize(size);
         expect.soft(await cutOff(page), `${state}, ${size.width} px`).toEqual([]);
+    }
+}
+
+/** Every option has to fit into its closed select, also next to a scrollbar that takes 15 px from the settings */
+async function selectsFit(page: Page, panel: Locator) {
+    for (const select of await panel.getByRole('combobox').all()) {
+        await select.click();
+        const options = await page.getByRole('option').allTextContents();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('option')).toHaveCount(0);
+        const tooLong = await select.evaluate((element, texts) => {
+            const scroller = element.closest<HTMLElement>('aside > div')!;
+            scroller.style.paddingInlineEnd = `${parseFloat(getComputedStyle(scroller).paddingInlineEnd) + 15}px`;
+            const value = [...element.querySelectorAll<HTMLElement>('*')].find(
+                (one) => getComputedStyle(one).textOverflow === 'ellipsis'
+            )!;
+            // Vue has empty ones next to it
+            const nodes = document.createTreeWalker(value, NodeFilter.SHOW_TEXT);
+            let text = nodes.nextNode()!;
+            while (!text.nodeValue) text = nodes.nextNode()!;
+            const before = text.nodeValue;
+            text.nodeValue = 'W'.repeat(100);
+            const room = value.getBoundingClientRect().width;
+            const range = document.createRange();
+            range.selectNodeContents(value);
+            const found = texts.filter((one) => {
+                text.nodeValue = one;
+                return range.getBoundingClientRect().width > room;
+            });
+            text.nodeValue = before;
+            scroller.style.paddingInlineEnd = '';
+            return found;
+        }, options);
+        expect(options.length).toBeGreaterThan(1);
+        expect.soft(tooLong).toEqual([]);
     }
 }
 
@@ -144,6 +179,7 @@ for (const code of CODES)
                 const off = panel.locator('label:has(input[type=checkbox]:not(:checked))');
                 for (let left = await off.count(); left; left = await off.count()) await off.first().click();
                 await fits(page, `tab ${tab}`);
+                await selectsFit(page, panel);
             }
             await ready(page);
 
@@ -212,7 +248,7 @@ test.describe('Arabic', () => {
         await expect(video(page, 'vp9.webm')).toContainText('00:00:10 · 7.0 كيلوبايت');
         await page.locator('#frame-2').click();
         // Back on the left, forward on the right, like the frames
-        const step = (name: string) => page.getByRole('button', { name, exact: true }).boundingBox();
+        const step = (name: string) => page.getByRole('button', { name }).boundingBox();
         expect((await step('ثانية واحدة للخلف'))!.x).toBeLessThan((await step('ثانية واحدة للأمام'))!.x);
     });
 
@@ -283,7 +319,7 @@ test.describe('during a run', () => {
             };
         });
         const switched = await run('two', async () => {
-            await page.getByRole('button', { name: t('app.language'), exact: true }).click();
+            await page.getByRole('button', { name: t('app.language') }).click();
             await page.getByRole('menuitemradio', { name: 'العربية' }).click();
             await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
             await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('ar')('batch.title'));

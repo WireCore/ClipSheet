@@ -290,7 +290,7 @@ test('a complete run sends and stores nothing about the videos', async ({ page, 
     await ready(page);
     await button(page, 'Spalten verringern').click();
     await page.locator('#frame-2').click();
-    await button(page, '1 Sekunde vor').click();
+    await page.getByRole('button', { name: '1 Sekunde vor' }).click();
     await showFonts(page);
     await choose(page, 'Schriftart', 'Oswald');
     await page.getByRole('tab', { name: 'Aussehen' }).click();

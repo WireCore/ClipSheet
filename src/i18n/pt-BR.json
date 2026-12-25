@@ -373,6 +373,7 @@
         "many": "{count} com falha",
         "other": "{count} com falha"
     },
+    "batch.added": "Novos vídeos adicionados. Desta vez eles não são salvos, mas depois estarão na lista.",
     "batch.place": "Local: {folder}",
     "batch.log": "Baixar registro",
     "batch.changeFolder": "Mudar de pasta",
@@ -390,6 +391,7 @@
     "batch.downloads": "Pasta de downloads",
     "batch.logTitle": "Registro do ClipSheet",
     "batch.stopped.denied": "Clique em “Continuar” e permita o acesso à pasta, ou escolha outra. Depois o salvamento continua com este vídeo.",
+    "batch.stopped.refused": "O acesso foi recusado de novo. Se o navegador não perguntar mais, escolha outra pasta.",
     "batch.stopped.full": "Libere espaço na unidade e clique em “Continuar”, ou escolha outra pasta. Depois o salvamento continua com este vídeo.",
     "batch.stopped.gone": "Conecte a unidade de novo e clique em “Continuar”, ou escolha outra pasta. Depois o salvamento continua com este vídeo.",
     "batch.reading": {

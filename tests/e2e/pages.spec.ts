@@ -43,7 +43,7 @@ test('coming back keeps videos, settings, swapped frames and the open tab', asyn
     await button(page, 'Spalten erhöhen').click();
     const frame = page.getByRole('button', { name: /^Bild 1 von 25, / });
     await frame.click();
-    await button(page, '1 Sekunde vor').click();
+    await page.getByRole('button', { name: '1 Sekunde vor' }).click();
     await expect(frame).toHaveAccessibleName('Bild 1 von 25, 00:00:01');
     await page.getByRole('tab', { name: 'Aussehen' }).click();
 

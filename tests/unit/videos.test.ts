@@ -190,6 +190,21 @@ test('says when the add-on is loaded for the chosen video, until the request end
     expect(videos.moduleLoading.value).toBe(false);
 });
 
+test('says it on while the add-on is still loaded after a change of the settings', async () => {
+    await open();
+    change({ cols: 5 });
+    await vi.advanceTimersByTimeAsync(200);
+    module('loading');
+    change({ cols: 6 });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(videos.moduleLoading.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(videos.moduleLoading.value).toBe(true);
+    last().answer(undefined);
+    await settle();
+    expect(videos.moduleLoading.value).toBe(false);
+});
+
 test('new times are read after 200 ms, and only the frames that changed', async () => {
     await open();
     change({ gap: 10 });

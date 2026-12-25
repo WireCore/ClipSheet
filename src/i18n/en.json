@@ -357,6 +357,7 @@
         "one": "{count} failed",
         "other": "{count} failed"
     },
+    "batch.added": "New videos added. This run does not save them, but they will be in the list afterwards.",
     "batch.place": "Saved in: {folder}",
     "batch.log": "Download log",
     "batch.changeFolder": "Change folder",
@@ -374,6 +375,7 @@
     "batch.downloads": "Download folder",
     "batch.logTitle": "ClipSheet log",
     "batch.stopped.denied": "Click “Continue” and allow access to the folder, or choose another one. Saving then goes on with this video.",
+    "batch.stopped.refused": "Access was refused again. If the browser no longer asks, choose another folder.",
     "batch.stopped.full": "Free up space on the drive and click “Continue”, or choose another folder. Saving then goes on with this video.",
     "batch.stopped.gone": "Connect the drive again and click “Continue”, or choose another folder. Saving then goes on with this video.",
     "batch.reading": {

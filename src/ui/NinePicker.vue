@@ -30,7 +30,9 @@ const place = (pos: Pos9) => [across[pos[1] as 'l' | 'c' | 'r'], down[pos[0] as 
                 :aria-label="t(`pos.${pos}`)"
                 class="peer sr-only"
             />
-            <span class="h-1.5 w-5 rounded-xs bg-line-strong peer-checked:bg-fg" />
+            <span
+                class="h-1.5 w-5 rounded-xs bg-line-strong peer-checked:bg-fg forced-colors:bg-[GrayText] forced-colors:peer-checked:bg-[Highlight]"
+            />
         </label>
     </div>
 </template>

@@ -299,9 +299,8 @@ test('says when the image cannot be created', async ({ page }) => {
 });
 
 test('fits on a narrow screen', async ({ page }) => {
-    await open(page, 'vp9.webm');
-    // Not before: the tabs are below the preview then, and move during the click when it appears
     await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'vp9.webm');
     await compareButton(page).click();
     await expect(original(page)).toHaveText(measured, ENCODING);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

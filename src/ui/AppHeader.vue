@@ -14,6 +14,8 @@ const items = computed<MenuEntry[]>(() => [
     },
 ]);
 
+const language = computed(() => LANGS.find(({ code }) => code === lang.value)!.name);
+
 function chooseLang(value: Lang) {
     localSet('lang', value);
     void setLang(value);
@@ -58,9 +60,14 @@ function toggleMode() {
             <span>{{ t('app.lock') }}</span>
         </span>
         <Menu :items="items" placement="bottom-end" @value-change="(_, value) => chooseLang(value as Lang)">
-            <Button variant="text" size="sm" class="h-9!" :aria-label="t('app.language')">
+            <Button
+                variant="text"
+                size="sm"
+                class="h-9!"
+                :aria-label="t('join.pair', { label: t('app.language'), value: language })"
+            >
                 <Globe />
-                <span class="max-sm:hidden">{{ LANGS.find(({ code }) => code === lang)?.name }}</span>
+                <span class="max-sm:hidden">{{ language }}</span>
                 <Down class="size-3.5! text-muted" />
             </Button>
         </Menu>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert, useElementSize } from '@wirecore/wirelayer-vue';
+import { Alert, Skeleton, useElementSize } from '@wirecore/wirelayer-vue';
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch, watchEffect } from 'vue';
 import { clock } from '../core/format';
 import { layout, type Rect } from '../core/layout';
@@ -15,7 +15,8 @@ import { useVideos } from '../store/videos';
 import { focusHeading } from './focus';
 import MissingPart from './MissingPart.vue';
 
-const props = defineProps<{ file: File; info: VideoInfo }>();
+/** `info`: null while the video is not known; `noticesBelow`: they go into #notices */
+const props = defineProps<{ file: File; info: VideoInfo | null; noticesBelow: boolean }>();
 /** Position of the frame that is being swapped */
 const selected = defineModel<number | null>({ required: true });
 
@@ -25,6 +26,19 @@ const problem = defineModel<'tooLarge' | 'tooTight' | null>('problem', { require
 const { settings } = useSettings();
 const { frames, times, reading } = useVideos();
 const { pictures } = usePictures();
+
+/** Stands in for an unknown video, so that the sheet will most likely take exactly the place that is kept for it */
+const LIKELY: VideoInfo = {
+    duration: 60,
+    width: 1920,
+    height: 1080,
+    codec: 'H.264',
+    fps: 25,
+    audio: 'AAC',
+    size: 1e8,
+    reader: 'mediabunny',
+};
+const info = computed(() => props.info ?? LIKELY);
 
 /** CSS pixels: the sheet should be visible as a whole, but not get too narrow to be read */
 const MAX_WIDTH = 820;
@@ -41,7 +55,10 @@ const readDensity = () => (density.value = devicePixelRatio);
 onMounted(() => window.addEventListener('resize', readDensity));
 onUnmounted(() => window.removeEventListener('resize', readDensity));
 
-const wanted = computed(() => ({ content: sheetContent(props, settings), fonts: settings.fonts }));
+const wanted = computed(() => ({
+    content: sheetContent({ file: props.file, info: info.value }, settings),
+    fonts: settings.fonts,
+}));
 /** Texts and fonts as they are drawn: new ones wait for their font files, but not forever; other settings do not */
 const written = shallowRef(wanted.value);
 /** A font could not be loaded, so another one stands in for it */
@@ -73,10 +90,10 @@ function dismiss() {
     void focusHeading();
 }
 watch(
-    [wanted, () => props.file],
-    ([now, file], [, before]) => {
+    [wanted, () => props.file, info],
+    ([now, ...video], [, ...before]) => {
         // The texts of the last video must not stay for that long
-        if (file !== before) written.value = now;
+        if (video.some((part, i) => part !== before[i])) written.value = now;
         void write();
     },
     { immediate: true }
@@ -86,15 +103,13 @@ const drawn = computed<Settings>(() => ({ ...settings, fonts: written.value.font
 
 const measure = document.createElement('canvas').getContext('2d')!;
 const headerHeight = computed(() => measureHeader(measure, drawn.value, written.value.content));
-const aspect = computed(() => props.info.width / props.info.height);
+const aspect = computed(() => info.value.width / info.value.height);
 
 /** As it will be saved */
 const real = computed(() => layout(settings, aspect.value, headerHeight.value));
-watch(
-    () => (real.value.tooTight ? 'tooTight' : real.value.tooLarge ? 'tooLarge' : null),
-    (now) => (problem.value = now),
-    { immediate: true }
-);
+watchEffect(() => {
+    problem.value = !props.info ? null : real.value.tooTight ? 'tooTight' : real.value.tooLarge ? 'tooLarge' : null;
+});
 const cssWidth = computed(() => {
     const fitting = (MAX_HEIGHT * real.value.width) / real.value.height;
     return Math.round(Math.min(roomWidth.value, MAX_WIDTH, Math.max(MIN_WIDTH, fitting)));
@@ -111,6 +126,14 @@ const shown = computed(() => {
         : { width: width as Settings['width'] };
     return layout({ ...settings, ...size }, aspect.value, headerHeight.value);
 });
+
+const box = computed(
+    () =>
+        shown.value && {
+            width: `${cssWidth.value}px`,
+            aspectRatio: `${shown.value.width} / ${shown.value.height}`,
+        }
+);
 
 watchEffect(
     () => {
@@ -166,17 +189,17 @@ const place = ({ x, y, w, h }: Rect) => {
 
 <template>
     <div :ref="room" class="flex flex-col gap-4">
-        <MissingPart v-if="fontMissing && dismissed !== families" ref="notice" @retry="write" @dismiss="dismiss" />
-        <Alert v-if="real.tooTight" status="warn" :title="t('preview.tooTight.title')">
-            {{ t('preview.tooTight.text') }}
-        </Alert>
-        <Alert v-else-if="real.tooLarge" status="warn" :title="t('preview.tooLarge.title')">
-            {{ t('preview.tooLarge.text') }}
-        </Alert>
+        <Teleport defer to="#notices" :disabled="!noticesBelow">
+            <MissingPart v-if="fontMissing && dismissed !== families" ref="notice" @retry="write" @dismiss="dismiss" />
+            <Alert v-if="problem" status="warn" :title="t(`preview.${problem}.title`)">
+                {{ t(`preview.${problem}.text`) }}
+            </Alert>
+        </Teleport>
+        <Skeleton v-if="!props.info && shown" class="mx-auto h-auto! max-w-full" :style="box" />
         <div
-            v-if="shown && !real.tooTight"
+            v-else-if="shown && !real.tooTight"
             class="relative mx-auto max-w-full shadow-[0_0_0_1px_var(--wc-line-2)]"
-            :style="{ width: `${cssWidth}px`, aspectRatio: `${shown.width} / ${shown.height}` }"
+            :style="box"
             role="toolbar"
             :aria-label="t('preview.frames')"
             :aria-busy="reading"
@@ -193,7 +216,7 @@ const place = ({ x, y, w, h }: Rect) => {
                     t('preview.frame', { index: i + 1, count: shown.cells.length, time: clock(times[i] ?? 0) })
                 "
                 :aria-pressed="selected === i"
-                class="absolute cursor-pointer aria-pressed:shadow-[0_0_0_3px_#FFB020] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white focus-visible:inset-ring-4 focus-visible:inset-ring-black"
+                class="absolute cursor-pointer aria-pressed:shadow-[0_0_0_3px_#FFB020] forced-color-adjust-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white focus-visible:inset-ring-4 focus-visible:inset-ring-black"
                 :style="place(cell)"
                 @focus="active = i"
                 @click="
@@ -202,6 +225,6 @@ const place = ({ x, y, w, h }: Rect) => {
                 "
             />
         </div>
-        <slot v-if="!real.tooTight" />
+        <slot v-if="problem !== 'tooTight'" />
     </div>
 </template>

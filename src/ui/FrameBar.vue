@@ -8,6 +8,13 @@ import { Back, Close, FastBack, FastForward, Forward, Undo } from './icons';
 defineProps<{ index: number; count: number; time: number }>();
 defineEmits<{ move: [seconds: number]; reset: []; close: [] }>();
 
+/** Begins with what can be seen on the button, for those who say it to press the button */
+const name = (seconds: number) => {
+    const count = Math.abs(seconds);
+    const value = t(seconds < 0 ? 'frame.back' : 'frame.forward', { count });
+    return t('join.pair', { label: t('frame.seconds', { seconds: count }), value });
+};
+
 const steps: { seconds: number; before?: Component; after?: Component }[] = [
     { seconds: -10, before: FastBack },
     { seconds: -1, before: Back },
@@ -35,7 +42,7 @@ const steps: { seconds: number; before?: Component; after?: Component }[] = [
                 class="h-9!"
                 :leading-icon="before"
                 :trailing-icon="after"
-                :aria-label="t(seconds < 0 ? 'frame.back' : 'frame.forward', { count: Math.abs(seconds) })"
+                :aria-label="name(seconds)"
                 @click="$emit('move', seconds)"
             >
                 {{ t('frame.seconds', { seconds: Math.abs(seconds) }) }}

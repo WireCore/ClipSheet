@@ -71,8 +71,8 @@ const more = ref(false);
             {{ t('editor.more') }}
             <Down class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': more }" />
         </Button>
-        <Collapse id="text-more" :open="more">
-            <div class="flex flex-col gap-3.5 pb-1">
+        <Collapse id="text-more" :open="more" class="-mx-1">
+            <div class="mx-1 flex flex-col gap-3.5 pb-1">
                 <section v-if="settings.stamp" class="flex flex-col gap-3 border-t border-line pt-3.5">
                     <h3 class="text-[13px] font-semibold text-muted">{{ t('stamp.title') }}</h3>
                     <div class="flex flex-col gap-1.5">

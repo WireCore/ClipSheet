@@ -246,8 +246,8 @@
     "save.files": "File",
     "save.extension": "Estensione del file",
     "save.extensionNone": "Solo quella dell’immagine",
-    "save.extensionVideo": "Con l’estensione del video davanti",
-    "save.extensionOwn": "Con un’estensione personale davanti",
+    "save.extensionVideo": "Con quella del video davanti",
+    "save.extensionOwn": "Con una personale davanti",
     "save.ownExtension": "Estensione personale",
     "save.existing": "Se il file esiste già",
     "save.number": "Conservalo e numera il nuovo",
@@ -373,6 +373,7 @@
         "many": "{count} non riusciti",
         "other": "{count} non riusciti"
     },
+    "batch.added": "Nuovi video aggiunti. Questa volta non vengono salvati, ma poi saranno nell’elenco.",
     "batch.place": "Posizione: {folder}",
     "batch.log": "Scarica il registro",
     "batch.changeFolder": "Cambia cartella",
@@ -390,6 +391,7 @@
     "batch.downloads": "Cartella dei download",
     "batch.logTitle": "Registro di ClipSheet",
     "batch.stopped.denied": "Fai clic su «Continua» e consenti l’accesso alla cartella, oppure scegline un’altra. Poi si riprende da questo video.",
+    "batch.stopped.refused": "L’accesso è stato negato di nuovo. Se il browser non lo chiede più, scegli un’altra cartella.",
     "batch.stopped.full": "Libera spazio sull’unità e fai clic su «Continua», oppure scegli un’altra cartella. Poi si riprende da questo video.",
     "batch.stopped.gone": "Ricollega l’unità e fai clic su «Continua», oppure scegli un’altra cartella. Poi si riprende da questo video.",
     "batch.reading": {

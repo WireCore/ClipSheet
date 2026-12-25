@@ -357,6 +357,7 @@
         "one": "{count} fehlgeschlagen",
         "other": "{count} fehlgeschlagen"
     },
+    "batch.added": "Neue Videos hinzugefügt. Dieser Durchlauf speichert sie nicht, danach stehen sie in der Liste.",
     "batch.place": "Speicherort: {folder}",
     "batch.log": "Protokoll herunterladen",
     "batch.changeFolder": "Ordner ändern",
@@ -374,6 +375,7 @@
     "batch.downloads": "Download-Ordner",
     "batch.logTitle": "Protokoll von ClipSheet",
     "batch.stopped.denied": "Klicke auf „Weiter“ und erlaube den Zugriff auf den Ordner, oder wähle einen anderen. Danach geht es mit diesem Video weiter.",
+    "batch.stopped.refused": "Der Zugriff wurde wieder abgelehnt. Fragt der Browser nicht mehr nach, wähle einen anderen Ordner.",
     "batch.stopped.full": "Schaffe Platz auf dem Laufwerk und klicke auf „Weiter“, oder wähle einen anderen Ordner. Danach geht es mit diesem Video weiter.",
     "batch.stopped.gone": "Verbinde das Laufwerk wieder und klicke auf „Weiter“, oder wähle einen anderen Ordner. Danach geht es mit diesem Video weiter.",
     "batch.reading": {

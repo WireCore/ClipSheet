@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { useVideos, type Video } from '../store/videos';
 import { focusHeading } from './focus';
 import FormatList from './FormatList.vue';
-import { Film, Warning } from './icons';
+import { Plus, Warning } from './icons';
 
 const props = defineProps<{ video: Video; error: ReadErrorCode }>();
 const { list, current, remove, retry, take } = useVideos();
@@ -52,7 +52,7 @@ async function chooseOther() {
         <div class="flex flex-wrap justify-center gap-2">
             <Button v-if="retryable" @click="again">{{ t('error.retry') }}</Button>
             <Button :variant="retryable ? 'outline' : 'primary'" @click="drop">{{ t('list.remove') }}</Button>
-            <Button variant="outline" :leading-icon="Film" @click="chooseOther">{{ t('error.chooseOther') }}</Button>
+            <Button variant="outline" :leading-icon="Plus" @click="chooseOther">{{ t('error.chooseOther') }}</Button>
         </div>
         <div class="flex flex-col items-center gap-2 pt-3">
             <p class="text-[13px] leading-normal text-pretty text-muted">{{ t('error.formats') }}</p>

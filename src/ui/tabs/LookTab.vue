@@ -43,7 +43,7 @@ const more = ref(false);
                     :title="t(`look.${name}`)"
                     :aria-pressed="settings.background.toUpperCase() === value"
                     :style="{ background: value, color: mark }"
-                    class="flex size-11 cursor-pointer items-center justify-center rounded-lg border border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+                    class="flex size-11 cursor-pointer items-center justify-center rounded-lg border border-line-strong forced-color-adjust-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
                     @click="change({ background: value })"
                 >
                     <Check v-if="settings.background.toUpperCase() === value" class="size-5!" />
@@ -68,9 +68,9 @@ const more = ref(false);
             {{ t('editor.more') }}
             <Down class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': more }" />
         </Button>
-        <Collapse id="look-more" :open="more">
+        <Collapse id="look-more" :open="more" class="-mx-1">
             <!-- Groups, because the same names appear in several of them -->
-            <div class="flex flex-col gap-3.5 pb-1">
+            <div class="mx-1 flex flex-col gap-3.5 pb-1">
                 <section
                     role="group"
                     aria-labelledby="look-image"
