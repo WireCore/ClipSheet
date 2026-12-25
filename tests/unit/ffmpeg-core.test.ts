@@ -355,17 +355,40 @@ function unindexed(codec: 'mpeg4' | 'flv1' | 'h264') {
 }
 
 describe('order of the frames', () => {
-    test.each(['mpeg4', 'flv1', 'h264'] as const)('%s without index is read once for ascending times', (codec) => {
+    /** Reads evenly spread frames from an AVI without index, there and back. `read` is the bytes of the way there. */
+    function readUnindexed(codec: 'mpeg4' | 'flv1' | 'h264', count: number) {
         const { file, loop } = unindexed(codec);
         const video = open(file);
         const bytes = countBytes(readSource);
-        const times = Array.from({ length: 10 }, (_, i) => i * 8 + 0.5);
+        const times = Array.from({ length: count }, (_, i) => (i * 80) / count + 0.5);
         const check = (t: number) => expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % loop));
         times.forEach(check);
-        // The keyframes of h264.mp4 are 10 s apart, and the search for them goes back in steps
-        expect(bytes()).toBeLessThan(file.length * (codec === 'h264' ? 3 : 1.5));
+        const read = bytes();
         times.reverse().forEach(check);
+        return { read, size: file.length };
+    }
+
+    test('MPEG-4 without index is read about once for ascending times', () => {
+        const { read, size } = readUnindexed('mpeg4', 10);
+        expect(read).toBeLessThan(size * 1.5);
     });
+
+    // FFmpeg takes every packet for a keyframe here, so each frame is searched anew, 1, 4, 16... s before its time
+    test.each([
+        ['flv1', 0.48],
+        ['h264', 10],
+    ] as const)(
+        '%s without index costs a few keyframe intervals per frame',
+        (codec, interval) => {
+            const few = readUnindexed(codec, 10);
+            const many = readUnindexed(codec, 20);
+            const perFrame = (many.read - few.read) / 10;
+            const intervalSize = (few.size / 80) * interval;
+            // Plus three fillings of the read buffer
+            expect(perFrame).toBeLessThan(3 * intervalSize + 3 * 256 * 1024);
+        },
+        30_000
+    );
 
     test.each(['mpeg4', 'flv1', 'h264'] as const)('%s without index gives the same frames in small steps', (codec) => {
         const { file } = unindexed(codec);

@@ -95,8 +95,10 @@ in 16 s (big.avi), 19 s (huge.avi) and 28 s (big.wmv), all frames right, at most
 - H.264 is decoded by the browser, the rest by FFmpeg in WebAssembly on one thread, about 1 s per frame here.
 - 4K H.265 without support by the browser is slow: mostly 4 to 35 s per frame, depending on the distance to the
   keyframe. This Edge had no H.265 decoder. The result is right and the memory stays low.
-- An AVI without index is read once in total, as long as the times ascend: FFmpeg then notes where the keyframes are,
-  and only the part from the last keyframe before each frame is decoded. Before this was built in, the file was decoded
+- An MPEG-4 AVI without index is read about once in total, as long as the times ascend (up to twice if keyframes are
+  rare): FFmpeg then notes where the keyframes are, and only the part from the last keyframe before each frame is
+  decoded. With other codecs, e.g. H.264, FFmpeg cannot tell the keyframes of such an AVI. Each frame is then searched
+  anew, which costs a few keyframe distances per frame, whatever the size of the file (not measured here). Before this was built in, the file was decoded
   from the start for each frame: 58 s for a frame at 2:30, 182 s for one at 8:20.
 - The duration of such a file is an estimate, here 1.3 s too long. Times past the real end give the last frame.
 - MPEG-TS does not state its duration. Finding it does not read the whole file.
