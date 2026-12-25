@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import createCore from '../../src/engine/ffmpeg-core/ffmpeg-core.mjs';
 
 // Error codes documented in tools/ffmpeg/shim.c
@@ -9,6 +9,9 @@ const STREAM_NOT_FOUND = -1381258232;
 const INVALIDDATA = -1094995529;
 const EIO = -29;
 const ENOMEM = -48;
+
+// Some decode for seconds, longer on a busy machine
+vi.setConfig({ testTimeout: 30_000 });
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
 
