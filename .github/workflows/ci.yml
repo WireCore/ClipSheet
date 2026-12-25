@@ -15,8 +15,12 @@ concurrency:
 jobs:
     ci:
         runs-on: ubuntu-latest
-        timeout-minutes: 20
-        container: mcr.microsoft.com/playwright:v1.64.1-noble
+        # The browser tests alone took 19 minutes on a fast PC, and the runners are slower
+        timeout-minutes: 60
+        container:
+            image: mcr.microsoft.com/playwright:v1.64.1-noble
+            # As in tools/e2e.sh: the browsers need more shared memory than Docker gives by default
+            options: --ipc=host
         steps:
             - uses: actions/checkout@v7
             - run: npm ci
