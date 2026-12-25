@@ -3,6 +3,8 @@
         "one": "{count} frame",
         "other": "{count} frames"
     },
+    "join.pair": "{label}: {value}",
+    "join.sentences": "{first}. {second}",
     "app.lock": "Videos stay on this PC",
     "app.language": "Language",
     "app.mode": "Light or dark",

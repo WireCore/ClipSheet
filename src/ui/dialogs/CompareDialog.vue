@@ -64,15 +64,19 @@ const announced = computed(() => {
     if (!sides.value) return '';
     const { original, jpg } = sides.value;
     if (original.size === null || jpg.size === null) return '';
-    return [original, jpg].map((side) => `${side.alt}: ${fileSize(side.size)}`).join('. ');
+    const [first, second] = [original, jpg].map(({ alt, size }) =>
+        t('join.pair', { label: alt, value: fileSize(size) })
+    );
+    return t('join.sentences', { first: first!, second: second! });
 });
 const locale = useLocale();
 const translations = computed(() => {
     const texts = locale.value.translations;
     const valueText = (share: number) =>
-        [`${t('compare.original')}: ${percent(share)}`, `JPG: ${percent(100 - share)}`].join(
-            t('template.has.separator')
-        );
+        [
+            t('join.pair', { label: t('compare.original'), value: percent(share) }),
+            t('join.pair', { label: 'JPG', value: percent(100 - share) }),
+        ].join(t('template.has.separator'));
     return { ...texts, compare: { ...texts.compare, valueText } };
 });
 const progress = computed(() => {
@@ -147,7 +151,7 @@ const progress = computed(() => {
                             >
                                 <dt class="font-semibold" dir="auto">{{ side.alt }}</dt>
                                 <dd :data-size="key" class="font-mono text-[13px] text-muted">
-                                    {{ fileSize(side.size) }}
+                                    <bdi>{{ fileSize(side.size) }}</bdi>
                                 </dd>
                             </div>
                         </dl>

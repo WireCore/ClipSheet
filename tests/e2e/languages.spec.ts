@@ -172,8 +172,23 @@ for (const code of CODES)
             await expect(dismiss).toBeVisible({ timeout: 30_000 });
             await fits(page, 'saved');
             await dismiss.click();
+            if (browserName === 'chromium')
+                await page.evaluate(() => {
+                    const { write } = FileSystemWritableFileStream.prototype;
+                    FileSystemWritableFileStream.prototype.write = () => {
+                        FileSystemWritableFileStream.prototype.write = write;
+                        return Promise.reject(new DOMException('', 'QuotaExceededError'));
+                    };
+                });
             await page.locator('[data-save] ~ button').click();
             const title = page.getByRole('heading', { level: 1 });
+            // Only Chromium saves into a folder, which can be full
+            if (browserName === 'chromium') {
+                await expect(title).toHaveText(t('batch.titlePaused'), { timeout: 30_000 });
+                await expect(page.getByRole('alert')).toContainText(t('batch.stopped.full'));
+                await fits(page, 'batch paused');
+                await page.getByRole('button', { name: t('batch.resume'), exact: true }).click();
+            }
             await expect(title).toHaveText(t('batch.titleDone'), { timeout: 60_000 });
             await fits(page, 'batch');
         });
@@ -209,6 +224,17 @@ test.describe('Arabic', () => {
         await expect(color.getByText('#0B0B0B')).toHaveCSS('direction', 'ltr');
         await color.getByRole('button').click();
         await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCSS('direction', 'ltr');
+    });
+
+    test('the sizes in the comparison are written from right to left', async ({ page }) => {
+        const t = texts('ar');
+        await open(page, t('start.chooseVideos'), ['vp9.webm']);
+        await ready(page);
+        await page.getByRole('tab', { name: t('tab.save'), exact: true }).click();
+        await page.getByRole('button', { name: t('save.compare'), exact: true }).click();
+        const size = page.getByRole('dialog').getByText(/^\d.* كيلوبايت$/);
+        await expect(size).toHaveCount(2, { timeout: 30_000 });
+        for (const one of await size.all()) await expect(one).toHaveCSS('direction', 'rtl');
     });
 });
 
@@ -247,10 +273,21 @@ test.describe('during a run', () => {
             .getByRole('tabpanel')
             .getByRole('button', { name: t('save.change'), exact: true })
             .click();
+        // The first image is not written before the language has changed
+        await page.evaluate(() => {
+            const { write } = FileSystemWritableFileStream.prototype;
+            const released = new Promise((resolve) => window.addEventListener('release', resolve, { once: true }));
+            FileSystemWritableFileStream.prototype.write = async function (data) {
+                await released;
+                return write.call(this, data);
+            };
+        });
         const switched = await run('two', async () => {
             await page.getByRole('button', { name: t('app.language'), exact: true }).click();
             await page.getByRole('menuitemradio', { name: 'العربية' }).click();
             await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('ar')('batch.title'));
+            await page.evaluate(() => window.dispatchEvent(new Event('release')));
         });
         expect(switched).toEqual(plain);
     });

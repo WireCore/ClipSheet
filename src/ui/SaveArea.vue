@@ -35,7 +35,9 @@ const written = computed(() => {
 const announced = computed(() => {
     const now = state.value;
     if (now?.kind === 'running') return t('save.running', { name: now.video });
-    return now?.kind === 'failed' ? '' : [result.value?.title, written.value].filter(Boolean).join('. ');
+    if (!result.value || now?.kind === 'failed') return '';
+    const { title } = result.value;
+    return written.value ? t('join.sentences', { first: title, second: written.value }) : title;
 });
 
 const progress = computed(() => {

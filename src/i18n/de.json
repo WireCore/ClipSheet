@@ -3,6 +3,8 @@
         "one": "{count} Bild",
         "other": "{count} Bilder"
     },
+    "join.pair": "{label}: {value}",
+    "join.sentences": "{first}. {second}",
     "app.lock": "Videos bleiben auf diesem PC",
     "app.language": "Sprache",
     "app.mode": "Hell oder dunkel",

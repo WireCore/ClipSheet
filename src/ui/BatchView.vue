@@ -51,7 +51,9 @@ const progress = computed(() => {
 /** Changes with every video, but not with every frame. A problem is announced by its alert. */
 const announced = computed(() => {
     if (problem.value) return '';
-    return status.value === 'running' ? counts.value : `${title.value}. ${counts.value}`;
+    return status.value === 'running'
+        ? counts.value
+        : t('join.sentences', { first: title.value, second: counts.value });
 });
 
 const place = computed(() => {

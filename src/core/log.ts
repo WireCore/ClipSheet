@@ -24,7 +24,8 @@ export function logText(jobs: Job[], t: Translate, head: string[] = [], over = t
         const result = resultText(job, t);
         // "Skipped, ..." says it already
         const state = job.state === 'skipped' ? '' : stateText(job, t, over);
-        return `${job.video.file.name}: ${[state, result].filter(Boolean).join(t('template.has.separator'))}`;
+        const value = [state, result].filter(Boolean).join(t('template.has.separator'));
+        return t('join.pair', { label: job.video.file.name, value });
     });
     return (
         [t('batch.logTitle'), ...head, ...lines]

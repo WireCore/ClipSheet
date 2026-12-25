@@ -44,6 +44,15 @@ test('one line for every video', () => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+test.each([
+    ['fr', 'a.mp4\u00a0: Enregistré, a.jpg'],
+    ['zh-CN', 'a.mp4：已保存，a.jpg'],
+] as const)('a line has the punctuation of its language: %s', async (locale, line) => {
+    vi.stubGlobal('document', { documentElement: {} });
+    await setLang(locale);
+    expect(logText([job('a.mp4', { state: 'saved', output: 'a.jpg' })], t).split('\n')).toContain(line);
+});
+
 test.each(['de', 'en'] as const)('every state has a text: %s', async (locale) => {
     vi.stubGlobal('document', { documentElement: {} });
     await setLang(locale);
