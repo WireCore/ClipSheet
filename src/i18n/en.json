@@ -362,6 +362,7 @@
     "batch.state": "Status",
     "batch.preview": "Video preview",
     "batch.saved": "Saved",
+    "batch.running": "Saving",
     "batch.waiting": "Waiting",
     "batch.unreadable": "Not readable",
     "batch.failed": "Failed",

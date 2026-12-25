@@ -33,6 +33,8 @@ interface Place {
     before: Set<string>;
     /** Folded names of the files of this run */
     written: Set<string>;
+    /** Files can be created here, but not removed, so there must not be another test file */
+    keepsFiles?: boolean;
 }
 
 /** Writes the files of one run, which never overwrite each other. Without a folder they are downloads. */
@@ -93,7 +95,12 @@ export class Output {
         } catch (error) {
             await stream?.abort().catch(() => {});
             if (!old) await dir.removeEntry(free).catch(() => {});
-            else if (error instanceof DOMException && error.name === 'NoModificationAllowedError')
+            // Chromium reports a folder that cannot be written to in the same way
+            else if (
+                error instanceof DOMException &&
+                error.name === 'NoModificationAllowedError' &&
+                (await this.canCreate(dir, place))
+            )
                 throw new LockedFile();
             throw error;
         }
@@ -102,6 +109,19 @@ export class Output {
         place.written.add(fold(free));
         if (!place.exact) this.anywhere.add(fold(free));
         return free;
+    }
+
+    /** Tries it with an empty file. Its name is never the one of an image, so removing it cannot hit another file. */
+    private async canCreate(dir: FileSystemDirectoryHandle, place: Place): Promise<boolean> {
+        if (place.keepsFiles) return true;
+        const name = `clipsheet-${crypto.randomUUID()}.tmp`;
+        try {
+            await dir.getFileHandle(name, { create: true });
+        } catch {
+            return false;
+        }
+        await dir.removeEntry(name).catch(() => (place.keepsFiles = true));
+        return true;
     }
 
     /** The first free name, or the one of a file that may be overwritten, which is `old` */

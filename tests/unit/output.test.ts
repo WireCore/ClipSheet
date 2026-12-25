@@ -198,6 +198,32 @@ test('tells one file that cannot be replaced from a folder that cannot be writte
     expect(folder.files()).toEqual({ 'old.jpg': 'old' });
 });
 
+test('a locked file is only one when others can be created, which leaves nothing behind', async () => {
+    for (const name of ['a.jpg', 'b.jpg']) folder.put(name, 'old');
+    folder.locked = ['a.jpg'];
+    const out = output({ existing: 'overwrite' });
+    await expect(out.write('a.jpg', [], file('x'))).rejects.toThrow(LockedFile);
+    expect(folder.created).toEqual([expect.stringMatching(/^clipsheet-[\da-f-]{36}\.tmp$/)]);
+    expect(folder.files()).toEqual({ 'a.jpg': 'old', 'b.jpg': 'old' });
+    expect(await out.write('b.jpg', [], file('new'))).toBe('b.jpg');
+
+    folder.readonly = true;
+    const error = await out.write('a.jpg', [], file('x')).catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ name: 'NoModificationAllowedError' });
+    expect(error).not.toBeInstanceOf(LockedFile);
+    expect(folder.files()).toEqual({ 'a.jpg': 'old', 'b.jpg': 'new' });
+});
+
+test('where nothing can be removed, at most one test file stays', async () => {
+    const names = ['a.jpg', 'b.jpg'];
+    for (const name of names) folder.put(name, 'old');
+    folder.locked = names;
+    folder.keeps = true;
+    const out = output({ existing: 'overwrite' });
+    for (const name of names) await expect(out.write(name, [], file('x'))).rejects.toThrow(LockedFile);
+    expect(folder.created).toHaveLength(1);
+});
+
 test('knows the name of the next file', async () => {
     folder.put('a.jpg', 'old');
     const out = output();

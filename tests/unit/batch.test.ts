@@ -147,14 +147,33 @@ test('an existing file that is locked only concerns this one', async () => {
     await add(...names(3));
     store.change({ existing: 'overwrite' });
     folder.put('02_4x5.jpg', 'old');
-    folder.error = 'NoModificationAllowedError';
-    encode.mockImplementation(async (name) => {
-        folder.fail = name === '02.mp4' ? 'write' : null;
-        return new Blob([name]);
-    });
+    folder.locked = ['02_4x5.jpg'];
     await run();
+    expect(batch.status.value).toBe('done');
     expect(states()).toEqual(['saved', 'failed', 'saved']);
-    expect(folder.files()['02_4x5.jpg']).toBe('old');
+    expect(folder.files()).toEqual({ '01_4x5.jpg': '01.mp4', '02_4x5.jpg': 'old', '03_4x5.jpg': '03.mp4' });
+});
+
+test('a folder that refuses everything pauses, also if all images are there already', async () => {
+    await add(...names(3));
+    store.change({ existing: 'overwrite' });
+    for (const name of names(3)) folder.put(name.replace('.mp4', '_4x5.jpg'), 'old');
+    folder.readonly = true;
+    const done = batch.start(videos.list.value);
+    await tick(10_000);
+    expect(batch.status.value).toBe('paused');
+    expect(batch.problem.value).toBe('save.error.denied');
+    expect(states()).toEqual(['running', 'waiting', 'waiting']);
+    const other = new Folder('Neu');
+    picker.mockResolvedValueOnce(handle(other));
+    await batch.changeFolder();
+    await tick(10_000);
+    await done;
+    expect(count('saved')).toBe(3);
+    expect(other.files()).toEqual({ '01_4x5.jpg': '01.mp4', '02_4x5.jpg': '02.mp4', '03_4x5.jpg': '03.mp4' });
+    expect(Object.values(folder.files())).toEqual(['old', 'old', 'old']);
+    // The same image, not drawn again
+    expect(log).toEqual(names(3));
 });
 
 test('a crash of the engine or an impossible size does not stop the others either', async () => {

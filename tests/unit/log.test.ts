@@ -1,7 +1,7 @@
-import { expect, test } from 'vitest';
-import { logText } from '../../src/core/log';
-import { t } from '../../src/i18n';
-import type { Job } from '../../src/store/batch';
+import { afterEach, expect, test, vi } from 'vitest';
+import { logText, stateText } from '../../src/core/log';
+import { setLang, t } from '../../src/i18n';
+import type { Job, JobState } from '../../src/store/batch';
 import type { Video } from '../../src/store/videos';
 
 const job = (name: string, patch: Partial<Job>): Job => ({
@@ -21,6 +21,7 @@ test('one line for every video', () => {
         job('e.mp4', { state: 'failed', error: 'error.crashed' }),
         job('f.mp4', { state: 'skipped', error: 'error.unsupported' }),
         job('g.mp4', {}),
+        job('h.mp4', { state: 'running', frames: 3 }),
     ];
     const lines = (over: boolean) => logText(jobs, t, ['x', 'y'], over).split('\n');
     expect(lines(true)).toEqual([
@@ -34,8 +35,19 @@ test('one line for every video', () => {
         'e.mp4: Failed, Not readable, reading stopped',
         'f.mp4: Skipped, the format is unknown',
         'g.mp4: Not saved',
+        'h.mp4: Saving',
         '',
     ]);
     expect(lines(false)).toContain('g.mp4: Waiting');
     expect(lines(true).join()).not.toContain('Secret');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test.each(['de', 'en'] as const)('every state has a text: %s', async (locale) => {
+    vi.stubGlobal('document', { documentElement: {} });
+    await setLang(locale);
+    const states: Record<JobState, true> = { waiting: true, running: true, saved: true, skipped: true, failed: true };
+    for (const state of Object.keys(states) as JobState[])
+        for (const over of [true, false]) expect(stateText({ state }, t, over)).not.toMatch(/^$|batch\./);
 });

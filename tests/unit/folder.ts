@@ -13,6 +13,14 @@ export class Folder {
     /** It was deleted, or its drive is not connected */
     gone = false;
     permission = 'granted';
+    /** Nothing can be created, changed or removed. Chromium reports it like a file that is in use. */
+    readonly = false;
+    /** Names of existing files that are in use */
+    locked: string[] = [];
+    /** Files can be created, but not removed */
+    keeps = false;
+    /** Every name that was created, also if it is gone again */
+    created: string[] = [];
     listings = 0;
     aborted = 0;
     name: string;
@@ -32,6 +40,9 @@ export class Folder {
     again(): Folder {
         return Object.create(this) as Folder;
     }
+    refuse(): never {
+        throw new DOMException('', 'NoModificationAllowedError');
+    }
     check() {
         if (this.gone) throw new DOMException('', 'NotFoundError');
     }
@@ -47,6 +58,7 @@ export class Folder {
             kind: 'file',
             name: entry.name,
             createWritable: async () => {
+                if (this.readonly || this.locked.includes(entry.name)) this.refuse();
                 let text = '';
                 const check = (step: string) => {
                     if (this.fail === step) throw new DOMException('', this.error);
@@ -73,7 +85,11 @@ export class Folder {
         this.check();
         let entry = this.entries.get(this.fold(name));
         if (!entry && !create) throw new DOMException('', 'NotFoundError');
-        if (!entry) this.entries.set(this.fold(name), (entry = { kind: 'file', name, text: '' }));
+        if (!entry) {
+            if (this.readonly) this.refuse();
+            this.created.push(name);
+            this.entries.set(this.fold(name), (entry = { kind: 'file', name, text: '' }));
+        }
         if (entry instanceof Folder) throw new DOMException('', 'TypeMismatchError');
         return this.handle(entry);
     }
@@ -85,6 +101,7 @@ export class Folder {
         return entry;
     }
     async removeEntry(name: string) {
+        if (this.readonly || this.keeps) this.refuse();
         this.entries.delete(this.fold(name));
     }
     put(name: string, text: string) {

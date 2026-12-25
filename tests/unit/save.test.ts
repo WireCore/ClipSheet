@@ -3,6 +3,7 @@ import type { Settings } from '../../src/core/settings';
 import { frameRequest } from '../../src/core/times';
 import type { Frame, FrameRequest, VideoInfo } from '../../src/engine/types';
 import type { Video } from '../../src/store/videos';
+import { Folder } from './folder';
 
 const info = { duration: 100, width: 1920, height: 1080 } as VideoInfo;
 /** The first frame is replaced by one 2 s later. `null`: nothing is answered. */
@@ -230,4 +231,18 @@ test('can be cancelled while a picture is being read', async () => {
     await done;
     expect(saving.state.value).toEqual({ kind: 'cancelled', written: 0 });
     expect(exportSheet).not.toHaveBeenCalled();
+});
+
+test.each(['readonly', 'locked'])('says that it may not write: %s', async (reason) => {
+    const folder = new Folder();
+    folder.put('a_4x5.jpg', 'old');
+    if (reason === 'locked') folder.locked = ['a_4x5.jpg'];
+    else folder.readonly = true;
+    vi.stubGlobal('window', { showDirectoryPicker: async () => folder });
+    await open();
+    change({ existing: 'overwrite' });
+    await saved();
+    // Its text names both reasons
+    expect(saving.state.value).toMatchObject({ kind: 'failed', error: 'save.error.denied', written: 0 });
+    expect(folder.files()).toEqual({ 'a_4x5.jpg': 'old' });
 });
