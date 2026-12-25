@@ -1,6 +1,5 @@
 import { computed, ref, shallowRef, toRaw, watch } from 'vue';
-import { outputName, safeName, withSuffix } from '../core/filename';
-import { clock } from '../core/format';
+import { nameParts, outputName, safeName, withSuffix } from '../core/filename';
 import type { Settings } from '../core/settings';
 import { exportSheet } from '../draw/export';
 import { ReadError } from '../engine/types';
@@ -45,17 +44,8 @@ watch(
 
 /** The name under which the image of a video is saved, as long as there is no such file */
 export function imageName({ file, info }: Pick<Video, 'file' | 'info'>, s: Settings): string {
-    const dot = file.name.lastIndexOf('.');
-    const now = new Date();
-    const parts = {
-        name: file.name.slice(0, dot),
-        grid: `${s.cols}x${s.rows}`,
-        date: [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-            .map((part) => String(part).padStart(2, '0'))
-            .join('-'),
-        duration: clock(info?.duration ?? 0),
-    };
-    return outputName(s, parts, file.name.slice(dot + 1));
+    const extension = file.name.slice(file.name.lastIndexOf('.') + 1);
+    return outputName(s, nameParts(file.name, info?.duration ?? 0, s), extension);
 }
 
 const errorOf = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error.name : '');

@@ -5,11 +5,12 @@ import { clock } from '../../core/format';
 import { LIMITS, SIZES, type Settings } from '../../core/settings';
 import { t } from '../../i18n';
 import { useSettings } from '../../store/settings';
+import { px, slider } from '../controls';
 import { Down, Minus, Plus } from '../icons';
 
 const { settings, change } = useSettings();
 
-type Limited = 'cols' | 'rows' | 'gap' | 'padding' | 'skipStart' | 'skipEnd' | 'fixedWidth' | 'fixedHeight';
+type Limited = 'cols' | 'rows' | 'fixedWidth' | 'fixedHeight';
 const clamp = (key: Limited, value: number) => Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Math.round(value)));
 
 const counters = [
@@ -21,15 +22,7 @@ function count(key: 'cols' | 'rows', by: 1 | -1) {
     if (value !== settings[key]) change({ [key]: value });
 }
 
-const px = (value: number) => t('unit.px', { value });
 const minutes = (value: number) => clock(value).slice(3);
-const slider = (key: 'gap' | 'padding' | 'skipStart' | 'skipEnd') => ({
-    modelValue: [settings[key]],
-    min: LIMITS[key][0],
-    max: LIMITS[key][1],
-    classes: { label: 'text-sm', value: 'text-[13px]' },
-    'onUpdate:modelValue': ([value]: number[]) => change({ [key]: value }),
-});
 
 const more = ref(false);
 

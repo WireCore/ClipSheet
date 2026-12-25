@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Alert, useElementSize } from '@wirecore/wirelayer-vue';
-import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch, watchEffect } from 'vue';
 import { clock } from '../core/format';
 import { layout, type Rect } from '../core/layout';
 import type { Settings } from '../core/settings';
@@ -38,21 +38,24 @@ const readDensity = () => (density.value = devicePixelRatio);
 onMounted(() => window.addEventListener('resize', readDensity));
 onUnmounted(() => window.removeEventListener('resize', readDensity));
 
-const content = computed(() => sheetContent(props, settings));
-
-// Drawn at once with what is there, and again when the fonts have arrived
-const fontsLoaded = ref(0);
+const wanted = computed(() => ({ content: sheetContent(props, settings), fonts: settings.fonts }));
+/** Texts and fonts as they are drawn: new ones wait until their font files are there, other settings do not */
+const written = shallowRef(wanted.value);
 watch(
-    () => JSON.stringify([content.value, settings.fonts]),
-    async (text) => {
-        await loadFonts(settings, text);
-        fontsLoaded.value++;
+    [wanted, () => props.file],
+    async ([now, file], [, before]) => {
+        // The texts of the last video must not stay for that long
+        if (file !== before) written.value = now;
+        await loadFonts(settings, JSON.stringify(now.content));
+        // A copy, so that it is drawn again even if it was shown before
+        if (now === wanted.value) written.value = { ...now };
     },
     { immediate: true }
 );
+const drawn = computed<Settings>(() => ({ ...settings, fonts: written.value.fonts }));
 
 const measure = document.createElement('canvas').getContext('2d')!;
-const headerHeight = computed(() => (void fontsLoaded.value, measureHeader(measure, settings, content.value)));
+const headerHeight = computed(() => measureHeader(measure, drawn.value, written.value.content));
 const aspect = computed(() => props.info.width / props.info.height);
 
 /** As it will be saved */
@@ -84,17 +87,18 @@ watchEffect(
         const ctx = canvas.value?.getContext('2d');
         const l = shown.value;
         if (!ctx || !l || real.value.tooTight) return;
-        void fontsLoaded.value;
+        const s = drawn.value;
+        const { content } = written.value;
         ctx.canvas.width = l.width;
         ctx.canvas.height = l.height;
-        drawBase(ctx, l, settings, content.value, NO_ASSETS);
+        drawBase(ctx, l, s, content, NO_ASSETS);
         l.cells.forEach(({ x, y, w, h }, i) => {
             const frame = frames.value[i];
-            if (frame) return drawFrame(ctx, l, settings, i, frame.bitmap, frame.time);
+            if (frame) return drawFrame(ctx, l, s, i, frame.bitmap, frame.time);
             ctx.fillStyle = 'rgba(128,128,128,.28)';
             ctx.fillRect(x, y, w, h);
         });
-        drawTop(ctx, l, settings, content.value, NO_ASSETS);
+        drawTop(ctx, l, s, content, NO_ASSETS);
     },
     { flush: 'post' }
 );

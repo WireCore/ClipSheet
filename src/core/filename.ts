@@ -1,3 +1,4 @@
+import { clock } from './format';
 import type { Settings } from './settings';
 
 export interface NameParts {
@@ -7,6 +8,19 @@ export interface NameParts {
     duration: string;
 }
 type Labels = Record<keyof NameParts, string>;
+
+/** What the placeholders stand for; the date is the local day */
+export function nameParts(fileName: string, duration: number, { cols, rows }: Settings): NameParts {
+    const now = new Date();
+    return {
+        name: fileName.slice(0, fileName.lastIndexOf('.')),
+        grid: `${cols}x${rows}`,
+        date: [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+            .map((part) => String(part).padStart(2, '0'))
+            .join('-'),
+        duration: clock(duration),
+    };
+}
 
 /** Replaces {name}, {grid}, {date} and {duration} */
 export function fill(pattern: string, p: NameParts): string {

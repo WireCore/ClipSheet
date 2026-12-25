@@ -11,29 +11,19 @@ import {
     Switch,
 } from '@wirecore/wirelayer-vue';
 import { computed, ref } from 'vue';
-import { readVars, showVars } from '../../core/filename';
-import { LIMITS, type Settings } from '../../core/settings';
+import type { Settings } from '../../core/settings';
 import { t } from '../../i18n';
 import { imageName, useSave } from '../../store/save';
 import { useSettings } from '../../store/settings';
 import { useVideos } from '../../store/videos';
+import { percent, slider } from '../controls';
 import { Down, Folder } from '../icons';
+import PatternField from '../PatternField.vue';
 
 const { settings, change } = useSettings();
 const { current } = useVideos();
 const { state, folder, place, besideOffered, changeFolder } = useSave();
 
-const labels = computed(() => ({
-    name: t('var.name'),
-    grid: t('var.grid'),
-    date: t('var.date'),
-    duration: t('var.duration'),
-}));
-const pattern = computed({
-    get: () => showVars(settings.pattern, labels.value),
-    set: (text) => change({ pattern: readVars(text, labels.value) }),
-});
-const insert = (key: string) => change({ pattern: `${settings.pattern && `${settings.pattern}_`}{${key}}` });
 const example = computed(() => current.value && imageName(current.value, settings));
 
 const more = ref(false);
@@ -64,13 +54,9 @@ const existing = computed<{ value: Settings['existing']; label: string }[]>(() =
         </div>
         <Slider
             v-if="settings.format === 'jpg'"
+            v-bind="slider('quality')"
             :label="t('save.quality')"
-            :model-value="[settings.quality]"
-            :min="LIMITS.quality[0]"
-            :max="LIMITS.quality[1]"
-            :format-value="(value: number) => t('unit.percent', { value })"
-            :classes="{ label: 'text-sm', value: 'text-[13px]' }"
-            @update:model-value="([quality]) => change({ quality })"
+            :format-value="percent"
         />
         <p v-if="settings.fixedSize" class="text-[13px] leading-normal text-pretty text-muted">
             {{ t('save.widthFixed') }}
@@ -87,20 +73,13 @@ const existing = computed<{ value: Settings['existing']; label: string }[]>(() =
             </SegmentedControl>
         </Field>
         <hr class="border-line" />
-        <Field :label="t('save.fileName')">
-            <Input v-model="pattern" autocomplete="off" spellcheck="false" />
-        </Field>
-        <div role="group" :aria-label="t('text.insert')" class="flex flex-wrap gap-1.5">
-            <Button
-                v-for="key in ['name', 'grid', 'date'] as const"
-                :key="key"
-                variant="outline"
-                size="sm"
-                @click="insert(key)"
-            >
-                {{ labels[key] }}
-            </Button>
-        </div>
+        <PatternField
+            :label="t('save.fileName')"
+            :insert="['name', 'grid', 'date']"
+            separator="_"
+            :model-value="settings.pattern"
+            @update:model-value="(pattern) => change({ pattern })"
+        />
         <p dir="ltr" class="font-mono text-xs leading-normal wrap-anywhere text-muted">{{ example }}</p>
         <hr class="border-line" />
         <p v-if="place === 'download'" class="text-[13px] leading-normal text-pretty text-muted">

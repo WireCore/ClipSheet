@@ -104,12 +104,13 @@ const below = (a: Block) => a.h && a.h + ROW_GAP;
 function headerText(ctx: Ctx, s: Settings, c: SheetContent, light: boolean): Block {
     const outside = s.padding + (s.border ? s.borderWidth : 0) + s.headerPadding + (s.headerBorder ? 1 : 0);
     const width = BASE_WIDTH - 2 * outside;
-    const color = s.fonts.value.color ?? (light ? '#0A0A0A' : '#F4F4F4');
+    const auto = autoColors(light);
+    const color = s.fonts.value.color ?? auto.value;
     const pair = ({ label, value }: { label: string; value: string }) =>
         flow(
             ctx,
             [
-                { text: label, font: s.fonts.label, color: s.fonts.label.color ?? labelColor(light) },
+                { text: label, font: s.fonts.label, color: s.fonts.label.color ?? auto.label },
                 { text: value, font: s.fonts.value, color },
             ],
             width
@@ -146,12 +147,20 @@ export function measureHeader(ctx: Ctx, s: Settings, c: SheetContent): number {
     return Math.max(s.headerMinHeight, headerText(ctx, s, c, false).h) + 2 * s.headerPadding;
 }
 
-const labelColor = (light: boolean) => (light ? '#5A5A5A' : '#A8A8A8');
+/** The colors of texts without one of their own, in the header and on the frames */
+export const autoColors = (light: boolean) => ({
+    label: light ? '#5A5A5A' : '#A8A8A8',
+    value: light ? '#0A0A0A' : '#F4F4F4',
+    stamp: '#FFFFFF',
+});
 
 function isLight(hex: string): boolean {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
     return 0.3 * r + 0.59 * g + 0.11 * b > 140;
 }
+
+/** The header lies on a light background, which a picture can cover */
+export const onLight = (s: Settings, picture: boolean) => isLight(s.background) && !(picture && s.imageOpacity > 60);
 
 const inset = ({ x, y, w, h }: Rect, by: number): Rect => ({
     x: x + by,
@@ -287,13 +296,13 @@ export function drawBase(ctx: Ctx, l: Layout, s: Settings, c: SheetContent, a: A
 
     if (l.header) {
         const { x, y, w, h } = l.header;
-        const light = isLight(s.background) && !(image && s.imageOpacity > 60);
+        const light = onLight(s, !!image);
         if (s.headerShadow) drawShadows(ctx, l, [l.header], { x: 0, y: 4, blur: 12, opacity: 0.5 });
         ctx.globalAlpha = s.headerOpacity / 100;
         ctx.fillStyle = s.headerColor;
         ctx.fillRect(x, y, w, h);
         ctx.globalAlpha = 1;
-        if (s.headerBorder) drawBorder(ctx, l.header, lineWidth(l, 1), labelColor(light));
+        if (s.headerBorder) drawBorder(ctx, l.header, lineWidth(l, 1), autoColors(light).label);
         const text = headerText(ctx, s, c, light);
         const left = (s.headerPadding + (s.headerBorder ? 1 : 0)) * l.scale;
         drawText(ctx, text, x + left, y + (h - text.h * l.scale) / 2, l.scale);
@@ -331,7 +340,7 @@ export function drawFrame(ctx: Ctx, l: Layout, s: Settings, index: number, bitma
         const room = BASE_WIDTH - 2 * (s.padding + (s.border ? s.borderWidth : 0));
         const { stamp } = s.fonts;
         const size = Math.min(stamp.size, ((7.6 / s.cols) * stamp.size * room) / 11 / 100);
-        const span = { text: clock(time), font: { ...stamp, size }, color: stamp.color ?? '#FFFFFF' };
+        const span = { text: clock(time), font: { ...stamp, size }, color: stamp.color ?? autoColors(false).stamp };
         const text = flow(ctx, [span], Infinity, 1.35);
         const plate = { offset: s.stampOffset, x: 4, y: 1, radius: 3 };
         // The cells of a fixed size can be narrower than the time

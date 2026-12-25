@@ -14,13 +14,13 @@ const place = (pos: Pos9) => [across[pos[1] as 'l' | 'c' | 'r'], down[pos[0] as 
 </script>
 
 <template>
-    <div role="radiogroup" :aria-label="label" dir="ltr" class="grid w-fit grid-cols-3 gap-1">
+    <div role="radiogroup" :aria-label="label" dir="ltr" class="grid grid-cols-3 gap-1">
         <label
             v-for="pos in POSITIONS"
             :key="pos"
             :title="t(`pos.${pos}`)"
             :class="place(pos)"
-            class="flex h-8 w-11 cursor-pointer rounded-md border border-line-2 p-1.5 has-checked:border-primary has-checked:bg-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg"
+            class="flex h-8 cursor-pointer rounded-md border border-line-2 p-1.5 has-checked:border-primary has-checked:bg-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg"
         >
             <input
                 v-model="position"
@@ -30,7 +30,7 @@ const place = (pos: Pos9) => [across[pos[1] as 'l' | 'c' | 'r'], down[pos[0] as 
                 :aria-label="t(`pos.${pos}`)"
                 class="peer sr-only"
             />
-            <span class="size-2 rounded-full border border-line-strong peer-checked:border-fg peer-checked:bg-fg" />
+            <span class="h-1.5 w-5 rounded-xs bg-line-strong peer-checked:bg-fg" />
         </label>
     </div>
 </template>

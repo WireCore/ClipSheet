@@ -12,6 +12,7 @@ import SaveArea from './SaveArea.vue';
 import SheetPreview from './SheetPreview.vue';
 import GridTab from './tabs/GridTab.vue';
 import SaveTab from './tabs/SaveTab.vue';
+import TextTab from './tabs/TextTab.vue';
 import UnreadablePanel from './UnreadablePanel.vue';
 import VideoList from './VideoList.vue';
 
@@ -123,9 +124,11 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
                 <Tabs default-value="grid" :label="t('editor.settings')">
                     <TabsList>
                         <TabsTrigger value="grid">{{ t('tab.grid') }}</TabsTrigger>
+                        <TabsTrigger value="text">{{ t('tab.text') }}</TabsTrigger>
                         <TabsTrigger value="save">{{ t('tab.save') }}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="grid"><GridTab /></TabsContent>
+                    <TabsContent value="text"><TextTab /></TabsContent>
                     <TabsContent value="save"><SaveTab /></TabsContent>
                 </Tabs>
             </div>

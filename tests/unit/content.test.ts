@@ -19,6 +19,7 @@ const all = Object.fromEntries(Object.keys(DEFAULTS.meta).map((key) => [key, tru
 
 beforeEach(() => vi.stubGlobal('document', { documentElement: {} }));
 afterEach(async () => {
+    vi.useRealTimers();
     await setLang('en');
     vi.unstubAllGlobals();
 });
@@ -54,4 +55,27 @@ test('leaves out what is not known', () => {
     const unknown = { ...video, info: { ...info, duration: 0, fps: 0, audio: null } };
     const { meta } = sheetContent(unknown, { ...DEFAULTS, meta: all });
     expect(meta.map((m) => m.label)).toEqual(['Resolution', 'Codec', 'Size']);
+});
+
+test('fills the free text without the changes that file names need', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, 0, 30) });
+    const texts = (patch: Partial<typeof DEFAULTS>, v = video) =>
+        sheetContent(v, { ...DEFAULTS, text: true, ...patch });
+    expect(texts({}).text).toEqual({ label: 'Note', value: 'Tag1, Dec 25, 2026' });
+    const textValue = ' {name}: {duration} {grid} {other} ';
+    expect(texts({ textLabel: 'My {name}', textValue }).text).toEqual({
+        label: 'My {name}',
+        value: 'Tag1: 00:47:12 4x5 {other}',
+    });
+    await setLang('de');
+    // The text of the user stays as it is
+    expect(texts({ textLabel: 'Note' }).text).toEqual({ label: 'Note', value: 'Tag1, 25.12.2026' });
+    expect(texts({}).text!.label).toBe('Notiz');
+});
+
+test('an empty free text is left out', () => {
+    const unknown = { ...video, info: { ...info, duration: 0 } };
+    for (const textValue of ['', '  ', '{duration}'])
+        expect(sheetContent(unknown, { ...DEFAULTS, text: true, textLabel: 'Note', textValue }).text).toBeNull();
+    expect(sheetContent(video, { ...DEFAULTS, text: false, textValue: 'x' }).text).toBeNull();
 });
