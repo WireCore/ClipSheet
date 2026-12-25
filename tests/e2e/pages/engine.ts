@@ -13,6 +13,21 @@ function second(bitmap: ImageBitmap) {
     return Math.round((context.getImageData(0, 0, 1, 1).data[0]! * 219) / 255 / 20);
 }
 
+/**
+ * The second in the files of tools/bigfiles.sh: a row of 12 cells with 10 bits (lowest first), a white and a black one.
+ * null if the row does not look like that.
+ */
+function codedSecond(canvas: HTMLCanvasElement) {
+    const { data } = canvas.getContext('2d')!.getImageData(0, Math.floor(canvas.height / 18), canvas.width, 1);
+    let code = 0;
+    for (let cell = 0; cell < 12; cell++) {
+        const value = data[Math.floor(((cell + 0.5) * canvas.width) / 12) * 4]!;
+        if (value > 64 && value < 192) return null;
+        if (value >= 192) code += 2 ** cell;
+    }
+    return code >= 1024 && code < 2048 ? code - 1024 : null;
+}
+
 const modules: string[] = [];
 let engine: Engine;
 
@@ -49,6 +64,27 @@ const api = {
             }
         } catch (error) {
             return failure(error);
+        }
+        return frames;
+    },
+    /** For tests/manual/bigfiles.md: shows the frames and tells their seconds and how long each one took */
+    async bigfile(times: number[], width = 480, height = 270) {
+        document.querySelectorAll('canvas').forEach((canvas) => canvas.remove());
+        const request = { times, width, height, avoidBlank: true, fixed: times.map(() => false), reach: 0 };
+        const frames = [];
+        let last = performance.now();
+        try {
+            for await (const { index, time, bitmap } of engine.frames(api.file(), request)) {
+                const ms = Math.round(performance.now() - last);
+                const canvas = document.body.appendChild(document.createElement('canvas'));
+                Object.assign(canvas, { width, height });
+                canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+                bitmap.close();
+                frames.push({ index, time, second: codedSecond(canvas), ms });
+                last = performance.now();
+            }
+        } catch (error) {
+            return { ...failure(error), frames };
         }
         return frames;
     },
