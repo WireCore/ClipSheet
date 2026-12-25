@@ -22,10 +22,10 @@ apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -qq --no-install-recommends ffmpeg >/dev/null
 [ $# -gt 0 ] || set -- big.mp4 big.mkv big.avi huge.avi big.wmv
 
-# Other work may need the memory: wait up to 20 minutes for it
+# Other work may need the memory: wait up to 20 minutes for it. The largest file has 12 GB.
 guard() {
     tries=0
-    until sh /tools/guard.sh; do
+    until sh /tools/guard.sh /out 15; do
         tries=$((tries + 1))
         [ "$tries" -lt 40 ] || exit 1
         sleep 30
@@ -47,6 +47,7 @@ source() {
         -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=$seconds" \
         -filter_complex '[0][1]overlay=format=yuv420[v]' -map '[v]' -map 2:a -g 125 "$@" "part-$clip"
     mv "part-$clip" "$clip"
+    chown "$OWNER" "$clip"
 }
 h264() { source source-h264.mp4 120 1920x1080 -c:v libx264 -preset ultrafast -bf 2 -b:v 100M -maxrate 100M -bufsize 100M -c:a aac; }
 mpeg4() { source source-mpeg4.avi 120 1920x1080 -c:v mpeg4 -sc_threshold 1000000000 -b:v 40M -c:a libmp3lame; }
@@ -82,7 +83,13 @@ for file in "$@"; do
         mpeg4
         guard
         echo "writing $file"
-        ffmpeg -v quiet -stream_loop 9 -i source-mpeg4.avi -map 0 -c copy -f avi - | head -c 3000000000 >"$file"
+        ffmpeg -v error -stream_loop 9 -i source-mpeg4.avi -map 0 -c copy -f avi - 2>/tmp/errors |
+            head -c 3000000000 >"$file"
+        # FFmpeg always ends with an error here, because head stops reading: only the size tells whether it worked
+        if [ "$(stat -c %s "$file")" -ne 3000000000 ]; then
+            cat /tmp/errors >&2
+            exit 1
+        fi
         perl -e 'open $f, "+<", $ARGV[0]; binmode $f; read $f, $head, 8192;
             $head =~ s/(avih.{20}).{4}/$1\0\0\0\0/s; $head =~ s/(strh.{36}).{4}/$1\0\0\0\0/gs;
             seek $f, 0, 0; print $f $head' "$file"
