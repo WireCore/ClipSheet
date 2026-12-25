@@ -10,8 +10,8 @@ export function stateText({ state }: Pick<Job, 'state'>, t: Translate, over: boo
 /** The name of the saved image, or why there is none */
 export function resultText({ state, output, error }: Pick<Job, 'state' | 'output' | 'error'>, t: Translate): string {
     if (!error) return output ?? '';
-    // Only errors of reading have short texts
-    if (!error.startsWith('error.')) return t(`${error}.title`);
+    // Only errors of reading have short texts. A missing part can also be a font, and then the video was read.
+    if (!error.startsWith('error.') || (error === 'error.module' && state === 'failed')) return t(`${error}.title`);
     return t(`${error}.${state === 'skipped' ? 'skipped' : 'short'}`);
 }
 

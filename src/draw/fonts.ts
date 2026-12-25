@@ -40,17 +40,36 @@ const files: FontFile[] = [];
 /** Counts the files that were fetched here; a sheet that lacks a font can be drawn again */
 export const arrived = ref(0);
 
+/** The font rules of a style sheet; none if it is from elsewhere, for example of a browser extension, and unreadable */
+function fontRules(sheet: CSSStyleSheet): CSSFontFaceRule[] {
+    try {
+        return [...sheet.cssRules].filter((rule) => rule instanceof CSSFontFaceRule);
+    } catch {
+        return [];
+    }
+}
+
+/** The address of the file in the `src` of a rule, or null if it is not one of the app */
+function ownFile(src: string, base: string): string | null {
+    try {
+        const { href, origin } = new URL(/url\("?([^")]+)/.exec(src)![1]!, base);
+        return origin === location.origin ? href : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
- * Turns the rules of the style sheets into fonts of our own, which the browser still loads when it needs them. A font of
- * a rule could not be replaced after a failure, and Chromium forgets all of them when a rule changes.
+ * Turns the rules for the font files of the app into fonts of our own, which the browser still loads when it needs them.
+ * A font of a rule could not be replaced after a failure, and Chromium forgets all of them when a rule changes.
  */
 export function ownFonts() {
     const known = new Set<string>();
     for (const sheet of document.styleSheets)
-        for (const rule of [...sheet.cssRules]) {
-            if (!(rule instanceof CSSFontFaceRule)) continue;
+        for (const rule of fontRules(sheet)) {
             const value = (name: string) => rule.style.getPropertyValue(name);
-            const { href: url } = new URL(/url\("?([^")]+)/.exec(value('src'))![1]!, sheet.href ?? document.baseURI);
+            const url = ownFile(value('src'), sheet.href ?? document.baseURI);
+            if (!url) continue;
             sheet.deleteRule([...sheet.cssRules].indexOf(rule));
             // Some are there twice
             if (known.has(url)) continue;
@@ -106,15 +125,18 @@ const PATIENCE = 3000;
 /** Fonts that took longer; nothing waits for them again until they are there */
 const slow = new Set<FontKey>();
 
+type Complete = boolean | null;
+
 /**
  * Loads the files with the characters of `text`, which is everything that will be drawn except the time stamps, for a
- * preview. Gives back whether none of them failed; the next font in the list stands in for one that did, or that is not
- * there in time. `onLate` is called when such a late font arrives after all, or fails.
+ * preview. The next font in the list stands in for one that failed or is not there in time. Gives back whether all are
+ * there, or null while some are still open; then `onLate` is called with the same whenever one of them arrives or fails.
  */
-export async function loadFonts(s: Settings, text: string, onLate?: (there: boolean) => void): Promise<boolean> {
+export async function loadFonts(s: Settings, text: string, onLate?: (complete: Complete) => void): Promise<Complete> {
     let waiting = true;
-    let complete = true;
+    let failed = false;
     const open = new Set(stylesOf(s));
+    const complete = () => (failed ? false : open.size ? null : true);
     const start = async (style: FontStyle) => {
         const there = await load(style, text).then(
             () => true,
@@ -122,8 +144,8 @@ export async function loadFonts(s: Settings, text: string, onLate?: (there: bool
         );
         open.delete(style);
         slow.delete(style.family);
-        complete &&= there;
-        if (!waiting) onLate?.(complete);
+        failed ||= !there;
+        if (!waiting) onLate?.(complete());
     };
     const needed = [...open].flatMap((style) => {
         const known = slow.has(style.family);
@@ -140,7 +162,7 @@ export async function loadFonts(s: Settings, text: string, onLate?: (there: bool
     await Promise.race([Promise.all(needed), timeout]);
     clearTimeout(timer);
     waiting = false;
-    return complete;
+    return complete();
 }
 
 /** The same for an image to be saved, which never gets another font: rejects if one is missing or takes too long */

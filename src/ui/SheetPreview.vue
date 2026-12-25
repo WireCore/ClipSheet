@@ -46,6 +46,7 @@ const wanted = computed(() => ({ content: sheetContent(props, settings), fonts: 
 const written = shallowRef(wanted.value);
 /** A font could not be loaded, so another one stands in for it */
 const fontMissing = ref(false);
+const notice = ref<InstanceType<typeof MissingPart>>();
 /** The families for which the notice was closed */
 const dismissed = ref('');
 const families = computed(() =>
@@ -55,17 +56,17 @@ const families = computed(() =>
 );
 async function write() {
     const now = wanted.value;
-    const show = (complete: boolean) => {
+    const show = (complete: boolean | null) => {
         if (now !== wanted.value) return;
-        fontMissing.value = !complete;
+        // Still open: the notice stays as it is
+        if (complete !== null) {
+            if (complete && notice.value?.$el.contains(document.activeElement)) void focusHeading();
+            fontMissing.value = !complete;
+        }
         // A copy, so that it is drawn again even if it was shown before
         written.value = { ...now };
     };
     show(await loadFonts(settings, JSON.stringify(now.content), show));
-}
-async function retry() {
-    await write();
-    if (!fontMissing.value) void focusHeading();
 }
 function dismiss() {
     dismissed.value = families.value;
@@ -165,7 +166,7 @@ const place = ({ x, y, w, h }: Rect) => {
 
 <template>
     <div :ref="room" class="flex flex-col gap-4">
-        <MissingPart v-if="fontMissing && dismissed !== families" @retry="retry" @dismiss="dismiss" />
+        <MissingPart v-if="fontMissing && dismissed !== families" ref="notice" @retry="write" @dismiss="dismiss" />
         <Alert v-if="real.tooTight" status="warn" :title="t('preview.tooTight.title')">
             {{ t('preview.tooTight.text') }}
         </Alert>

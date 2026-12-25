@@ -149,11 +149,78 @@ test('a run saves no image with another font, but the ones after the repair', as
     await button(page, 'Alle 2 speichern').click();
     const title = page.getByRole('heading', { level: 1 });
     await expect(title).toHaveText('Speichern abgeschlossen');
-    await expect(page.getByRole('row', { name: 'vp9.webm' })).toContainText('Nicht gelesen, Teil der App fehlt');
+    await expect(page.getByRole('row', { name: 'vp9.webm' })).toContainText(TITLE);
     expect(files).toEqual([]);
     await repair();
     await button(page, 'Zurück zu den Videos').click();
     await button(page, 'Alle 2 speichern').click();
     await expect(title).toHaveText('Speichern abgeschlossen');
     await expect.poll(() => files.length).toBe(2);
+});
+
+test('starts with style sheets of others, for example of browser extensions, and leaves them alone', async ({
+    page,
+}) => {
+    const foreign = 'https://foreign.example/style.css';
+    await page.route(foreign, (route) => route.fulfill({ contentType: 'text/css', body: 'b { color: red }' }));
+    // Without the policy, which does not hold for extensions
+    await page.route(/\/(index\.html)?$/, async (route) => {
+        const html = await (await route.fetch()).text();
+        const sheets = `<link rel="stylesheet" href="${foreign}"><style id="other">
+            @font-face { font-family: Local; src: local('Arial') }
+            @font-face { font-family: Far; src: url(https://foreign.example/far.woff2) }
+            @font-face { font-family: Broken; src: url(https://) }
+        </style>`;
+        const body = html
+            .replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, '')
+            .replace('<head>', `<head>${sheets}`);
+        await route.fulfill({ contentType: 'text/html', body });
+    });
+    await page.goto('./');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const [readable, others, own] = await page.evaluate(() => {
+        const sheets = [...document.styleSheets];
+        const rules = (sheet: CSSStyleSheet) => [...sheet.cssRules].filter((rule) => rule instanceof CSSFontFaceRule);
+        const readable = sheets.map((sheet) => {
+            try {
+                return !!sheet.cssRules;
+            } catch {
+                return false;
+            }
+        });
+        const other = document.querySelector<HTMLStyleElement>('#other')!.sheet!;
+        const own = sheets.filter((sheet, i) => readable[i] && sheet !== other).flatMap(rules);
+        return [readable, rules(other).length, own.length];
+    });
+    expect(readable[0]).toBe(false);
+    expect(others).toBe(3);
+    expect(own).toBe(0);
+    await open(page, 'vp9.webm');
+    expect(await save(page)).toBeCloseTo(await width(page, 'preview'), 1);
+});
+
+test('the notice stays while trying again takes long', async ({ page }) => {
+    await saveData(page);
+    const repair = await breakFont(page, null);
+    await page.goto('./');
+    await open(page, 'vp9.webm');
+    const retry = notice(page).getByRole('button', { name: 'Noch einmal versuchen' });
+    await expect(retry).toBeVisible();
+    const fallback = await width(page, 'preview');
+    await repair();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/oswald-latin-wght/, async (route) => {
+        await held;
+        await route.continue();
+    });
+    await retry.click();
+    // Longer than the preview waits
+    await page.waitForTimeout(4000);
+    await expect(retry).toBeFocused();
+    expect(await width(page, 'preview')).toBeCloseTo(fallback, 1);
+    release();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await same(page, fallback);
 });
