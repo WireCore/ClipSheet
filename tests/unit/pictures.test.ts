@@ -156,7 +156,7 @@ test('a picture of a template replaces the one before, even when it cannot be re
     expect(store.pictures.logo).toBeNull();
     let done = false;
     settings.logo = true;
-    void store.taken().then(({ logo }) => (done = logo === null));
+    void store.taken().then(({ logo }) => (done = logo === undefined));
     await tick();
     expect(done).toBe(false);
     imports[1]!.reject(new ImageError('unreadable'));

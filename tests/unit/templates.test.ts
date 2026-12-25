@@ -108,6 +108,13 @@ test('imported and stored values are checked', async () => {
     for (const raw of [undefined, null, 5, [], {}, { name: '' }]) expect(parseTemplate('id', raw)).toBeNull();
 });
 
+test('an imported template never overwrites files, one from the storage may', async () => {
+    const settings = { ...DEFAULTS, existing: 'overwrite' as const };
+    const json = await exportTemplate(template({ settings }));
+    expect((await importTemplate(file(json))).settings.existing).toBe('number');
+    expect(parseTemplate('id', { name: 'A', settings })!.settings.existing).toBe('overwrite');
+});
+
 test('names are cleaned, limited and never taken twice', () => {
     expect(cleanName('  Film\u0000\u0007 \n club\u202e ')).toBe('Film club');
     expect(cleanName('👩\u200d👩\u200d👧 影片')).toBe('👩\u200d👩\u200d👧 影片');

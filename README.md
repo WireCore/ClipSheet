@@ -29,6 +29,8 @@ Turns a video into one overview image: a grid of frames with their times, below 
 
 These tests were driven by scripts and saved the images as downloads. Dialogs, drag and drop, and saving into a real folder still have to be tested by hand. Neither browser could decode H.265 itself, so it ran through the add-on described below; a browser with its own decoder is not tested. [tests/manual/acceptance.md](tests/manual/acceptance.md) has the details.
 
+The app needs at least Chrome or Edge 111, Firefox 128 or Safari 17.4. This follows from the documentation of the features it uses; the oldest versions were not tested. Up to version 129, Firefox gives pages no access to its video decoders, so every video runs through the add-on. A browser that is too old to start the app shows a hint instead.
+
 ## Limits
 
 - AVI, WMV, FLV, MPG, and H.265 where the browser cannot decode it, need an add-on of 4.6 MB. The app loads it from its own server with the first such video. Without a connection these formats only work after that.

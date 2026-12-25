@@ -30,8 +30,11 @@ function put(key: PictureKey, picture: Picture | null) {
     pictures[key] = picture;
 }
 
+/** `undefined`: there is none, because it could not be read */
+type Taken = Blob | null | undefined;
+
 /** The picture that there will be if nothing else is chosen; never rejects. Only counts while `reading`. */
-const jobs: Record<PictureKey, Promise<Blob | null>> = { image: Promise.resolve(null), logo: Promise.resolve(null) };
+const jobs: Record<PictureKey, Promise<Taken>> = { image: Promise.resolve(null), logo: Promise.resolve(null) };
 
 /** Takes the picture that `source` gives, unless there is none, or something newer comes first. `name`: of a file */
 function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: string | null): Promise<boolean> {
@@ -40,7 +43,7 @@ function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: s
     errors[key] = null;
     lost[key] = false;
     // It stays if the new one cannot be read
-    let result = pictures[key]?.blob ?? null;
+    let result: Taken = pictures[key]?.blob ?? null;
     const job = async () => {
         try {
             const file = await source;
@@ -52,6 +55,7 @@ function read(key: PictureKey, source: Blob | Promise<Blob | undefined>, name: s
             else bitmap.close();
             return request === requests[key];
         } catch (error) {
+            result ??= undefined;
             if (request !== requests[key]) return false;
             if (name === null) lost[key] = true;
             else errors[key] = error instanceof ImageError ? error.code : 'unreadable';
@@ -110,7 +114,7 @@ function restore() {
 }
 
 /** The pictures that are switched on now, once they are read. What is chosen later is not among them. */
-async function taken(): Promise<Record<PictureKey, Blob | null>> {
+async function taken(): Promise<Record<PictureKey, Taken>> {
     const of = (key: PictureKey) => {
         if (!settings[key]) return null;
         return reading[key] ? jobs[key] : (pictures[key]?.blob ?? null);

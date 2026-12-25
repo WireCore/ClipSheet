@@ -5,6 +5,7 @@ import { route } from './core/route';
 import { fromDrop } from './files/intake';
 import { lang, missing, setLang, t } from './i18n';
 import { useBatch } from './store/batch';
+import { busy } from './store/save';
 import { useVideos } from './store/videos';
 import AppHeader from './ui/AppHeader.vue';
 import BatchView from './ui/BatchView.vue';
@@ -46,6 +47,13 @@ watch(route, async (now, before) => {
         if (opener !== document.body && document.activeElement === opener) return;
     }
     void focusHeading();
+});
+
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+watchEffect((onCleanup) => {
+    if (!busy.value) return;
+    window.addEventListener('beforeunload', warn);
+    onCleanup(() => window.removeEventListener('beforeunload', warn));
 });
 
 // On the whole window: the browser would leave the page and open a dropped video or link, and the list would be lost

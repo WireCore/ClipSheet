@@ -220,6 +220,21 @@ test('waits for a picture that is still being read, and saves what was set at th
     expect(saving.state.value).toMatchObject({ kind: 'saved', name: 'a_4x5.jpg' });
 });
 
+test('fails if a picture turns out to be unreadable while it waits for it', async () => {
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error()));
+    const store = (await import('../../src/store/pictures')).usePictures();
+    await open();
+    change({ logo: true });
+    store.use('logo', new Blob(['xxx']));
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(0);
+    imported();
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(saving.state.value).toMatchObject({ kind: 'failed', error: 'image.lost.logo', written: 0 });
+    expect(exportSheet).not.toHaveBeenCalled();
+});
+
 test('can be cancelled while a picture is being read', async () => {
     const store = (await import('../../src/store/pictures')).usePictures();
     await open();

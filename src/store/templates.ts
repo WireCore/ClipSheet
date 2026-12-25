@@ -63,7 +63,8 @@ const templateOf = (name: string, settings: Settings, pictures: Pick<Template, '
 /** The current settings with the pictures that belong to them, whatever changes while those are being read */
 async function snapshot(name: string): Promise<Template> {
     const copy = parseSettings(settings);
-    return templateOf(name, copy, await taken());
+    const { image = null, logo = null } = await taken();
+    return templateOf(name, copy, { image, logo });
 }
 
 let saving = false;

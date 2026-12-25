@@ -459,6 +459,20 @@ test('a picture that cannot be used fails all of them, and nothing hangs', async
     expect(batch.jobs.value.map(({ error }) => error)).toEqual(['save.error.image', 'save.error.image']);
 });
 
+test('a picture that turns out to be unreadable fails all of them, with the reason', async () => {
+    const pictures = (await import('../../src/store/pictures')).usePictures();
+    await add(...names(2));
+    store.change({ image: true });
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error()));
+    pictures.use('image', new Blob(['x']));
+    await run();
+    expect(batch.status.value).toBe('done');
+    expect(batch.jobs.value.map(({ error }) => error)).toEqual(['image.lost.image', 'image.lost.image']);
+    expect(folder.files()).toEqual({});
+    const { t } = await import('../../src/i18n');
+    expect(logText(batch.jobs.value, t)).toContain('01.mp4: Failed, The background image is missing');
+});
+
 test('downloads have pauses between them', async () => {
     const times: number[] = [];
     const clicked: string[] = [];

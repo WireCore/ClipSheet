@@ -121,6 +121,15 @@ test('a template without a picture leaves the one of the user alone', async () =
     expect(store.presetId.value).toBe(named('Empty').id);
 });
 
+test('a template saved while its logo turns out to be unreadable has none', async () => {
+    templates.choose('a');
+    const saving = templates.save('X');
+    await tick();
+    imports[0]!.reject(new Error());
+    await saving;
+    expect(stored.get(`template:${named('X').id}`)).toMatchObject({ settings: { logo: false }, logo: null });
+});
+
 test('exports the chosen template as it is stored, whatever is shown', async () => {
     await chooseA();
     // Like after a reload, when another tab has stored its logo

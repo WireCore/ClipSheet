@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Alert, Badge, Button, Progress } from '@wirecore/wirelayer-vue';
-import { computed, nextTick, ref, watch, watchEffect } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { bytes, durationText } from '../core/format';
 import { logText, resultText, stateText } from '../core/log';
 import { fileKey } from '../files/intake';
@@ -89,13 +89,6 @@ function saveLog() {
     const text = logText(jobs.value, t, [date, summary.value, size, counts.value], !active.value);
     void download('clipsheet-log.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }));
 }
-
-const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-watchEffect((onCleanup) => {
-    if (!active.value) return;
-    window.addEventListener('beforeunload', warn);
-    onCleanup(() => window.removeEventListener('beforeunload', warn));
-});
 
 // Buttons of the run disappear at its end, one of which may have the focus
 watch(active, async () => {

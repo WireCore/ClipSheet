@@ -111,7 +111,8 @@ export async function importTemplate(json: Blob): Promise<Template> {
     return complete({
         id: newId(),
         name,
-        settings: parseSettings(raw.settings),
+        // Nobody would notice that a file from somebody else switches on overwriting
+        settings: { ...parseSettings(raw.settings), existing: 'number' },
         image: await fromBase64(raw.image),
         logo: await fromBase64(raw.logo),
     });

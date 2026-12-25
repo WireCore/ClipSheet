@@ -34,6 +34,10 @@ const more = (page: Page, tab = 'Speichern') =>
 const alert = (page: Page, text: string | RegExp) =>
     page.getByRole('complementary').locator('[role=alert], [role=status]:not(.sr-only)').filter({ hasText: text });
 
+/** Whether leaving the page is questioned */
+const warns = (page: Page) =>
+    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+
 async function choose(page: Page, field: Locator, option: string) {
     await field.click();
     await page.getByRole('option', { name: option }).click();
@@ -264,6 +268,7 @@ test('cancels, and leaves the finished files', async ({ page }) => {
     });
     let downloads = 0;
     page.on('download', () => downloads++);
+    expect(await warns(page)).toBe(false);
     await saveButton(page).click();
     // Not a second time
     await saveButton(page).press('Enter');
@@ -271,9 +276,11 @@ test('cancels, and leaves the finished files', async ({ page }) => {
     await expect(page.getByRole('progressbar')).toBeVisible();
     await expect.poll(() => downloads, { timeout: 30_000 }).toBeGreaterThan(1);
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /^([2-9]|1\d) von 20 Bildern$/);
+    expect(await warns(page)).toBe(true);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(alert(page, /Speichern abgebrochen.*Dateien sind schon gespeichert/)).toBeVisible();
     expect(downloads).toBeLessThan(21);
+    expect(await warns(page)).toBe(false);
     await page.getByRole('button', { name: 'Meldung schließen' }).click();
     await expect(alert(page, 'Speichern abgebrochen')).toBeHidden();
     await expect(saveButton(page)).toBeFocused();

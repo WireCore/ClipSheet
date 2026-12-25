@@ -56,7 +56,7 @@ test('shows a chosen video with 20 time stamps', async ({ page }) => {
     await ready(page);
     // Every second of the test video looks different
     expect(new Set(await cells(page)).size).toBeGreaterThanOrEqual(10);
-    await expect(video(page, 'vp9.webm')).toContainText('00:10 · 7,0 kB');
+    await expect(video(page, 'vp9.webm')).toHaveText(/webm\s*00:10 · 7,0 kB$/);
     await expect(video(page, 'vp9.webm').locator('img')).toBeVisible();
 });
 
@@ -196,7 +196,7 @@ test('says why a video cannot be read and goes on with the others', async ({ pag
     await expect(heading).toHaveText('Dieses Video ist beschädigt');
     await expect(page.getByRole('main')).toContainText('broken.mp4 ist unvollständig oder beschädigt');
     await expect(video(page, 'broken.mp4')).toContainText('Nicht lesbar, beschädigt');
-    await expect(video(page, 'vp9.webm')).toContainText('00:10');
+    await expect(video(page, 'vp9.webm')).toHaveText(/webm\s*00:10 · 7,0 kB$/);
     await page.getByRole('main').getByRole('button', { name: 'Aus der Liste entfernen' }).click();
     await expect(heading).toHaveText('Vorschau');
     await expect(heading).toBeFocused();

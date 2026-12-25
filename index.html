@@ -13,7 +13,15 @@
         <script src="/mode.js"></script>
     </head>
     <body>
-        <div id="app"></div>
+        <!-- The app replaces what is in here -->
+        <div id="app">
+            <div style="margin: 2rem">
+                <noscript>ClipSheet needs JavaScript. Switch it on and reload the page.</noscript>
+                <p id="too-old" hidden>
+                    ClipSheet could not start. It needs a current version of Chrome, Edge, Firefox or Safari.
+                </p>
+            </div>
+        </div>
         <script type="module" src="/src/main.ts"></script>
     </body>
 </html>

@@ -78,11 +78,22 @@ export async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> 
     }
 }
 
+/** A picture that is switched on could not be read; `key`: start of the keys of the texts */
+class LostPicture extends Error {
+    key: string;
+    constructor(picture: keyof Assets) {
+        super(picture);
+        this.key = `image.lost.${picture}`;
+    }
+}
+
 /** Bitmaps of its own for an export, because the user can replace or remove the pictures in the meantime */
 async function withAssets<T>(
-    { image, logo }: Record<keyof Assets, Blob | null>,
+    { image, logo }: Awaited<ReturnType<typeof taken>>,
     job: (assets: Assets) => Promise<T>
 ): Promise<T> {
+    if (image === undefined) throw new LostPicture('image');
+    if (logo === undefined) throw new LostPicture('logo');
     const assets: Assets = { image: null, logo: null };
     try {
         if (image) assets.image = await createImageBitmap(image);
@@ -151,7 +162,7 @@ export class WriteError extends Error {
 export function imageError(error: unknown): string {
     if (error instanceof ReadError) return `error.${error.code}`;
     if (error instanceof SizeError) return `preview.${error.reason}`;
-    return error instanceof WriteError ? error.key : 'save.error.image';
+    return error instanceof WriteError || error instanceof LostPicture ? error.key : 'save.error.image';
 }
 
 /** The subfolders into which the image of a video goes */

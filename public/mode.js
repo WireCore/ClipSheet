@@ -5,3 +5,8 @@ try {
 } catch {
     // Without storage the page follows the system
 }
+// An older browser stops while it loads the app. After that the app has replaced the hint.
+window.addEventListener('error', () => {
+    const hint = document.getElementById('too-old');
+    if (hint) hint.hidden = false;
+});
