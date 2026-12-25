@@ -17,10 +17,10 @@ const font = computed(() => settings.fonts[part.value]);
 // Raw, because a reactive object inside of the settings could not be copied for saving
 const set = (patch: Partial<FontStyle>) =>
     change({ fonts: { ...toRaw(settings.fonts), [part.value]: { ...font.value, ...patch } } });
-// As the text is drawn: the free text lies on a dark plate
+// As the text is drawn: the free text lies on a dark plate, but one color cannot fit both, and the header holds more
 const auto = computed(() => ({
     ...autoColors(onLight(settings, settings.image && !!pictures.image)),
-    ...(settings.text && settings.textPlace === 'free' && PLATE_COLORS),
+    ...(!settings.header && settings.text && settings.textPlace === 'free' && PLATE_COLORS),
 }));
 
 const families: { value: FontKey; label: string }[] = [

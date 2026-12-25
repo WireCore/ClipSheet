@@ -233,7 +233,7 @@ test('a text in the header becomes free when the header is switched off', async 
     await expect.poll(async () => (await find(page, 'Notiz'))?.top).toBeGreaterThan(0.9);
 });
 
-test('"Auto" shows the color of the free text and takes it over', async ({ page }) => {
+test('"Auto" shows the color in the header, or of the free text without one, and takes it over', async ({ page }) => {
     await open(page);
     await page.getByRole('combobox', { name: 'Vorlage' }).click();
     await page.getByRole('option', { name: 'Zum Drucken' }).click();
@@ -244,6 +244,9 @@ test('"Auto" shows the color of the free text and takes it over', async ({ page 
     await expect(picker).toContainText(/#5a5a5a/i);
     await flip(page, 'Textfeld');
     await segment(page, 'Platz des Textfelds', 'Frei');
+    await expect.poll(async () => (await find(page, 'Notiz'))?.color).toBe('#c8c8c8');
+    await expect(picker).toContainText(/#5a5a5a/i);
+    await flip(page, 'Kopfzeile');
     for (const [name, hex, text] of [
         ['Bezeichnung', '#c8c8c8', 'Notiz'],
         ['Wert', '#f4f4f4', `vp9, ${today}`],

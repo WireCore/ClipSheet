@@ -9,7 +9,8 @@ export default defineConfig({
     snapshotPathTemplate: '{testDir}/golden/{arg}{ext}',
     workers: 1,
     forbidOnly: !!process.env.CI,
-    use: { baseURL: external ?? 'http://localhost:4173/' },
+    // To examine a rare failure afterwards
+    use: { baseURL: external ?? 'http://localhost:4173/', trace: 'retain-on-failure' },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
         { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
