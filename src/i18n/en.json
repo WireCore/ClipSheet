@@ -244,10 +244,6 @@
     "save.singles": "Save single frames",
     "save.singlesHint": "Also save every frame as its own file",
     "save.running": "Saving {name}",
-    "save.writing": {
-        "one": "{done} of {count} file",
-        "other": "{done} of {count} files"
-    },
     "save.saved": {
         "one": "Saved as {name}",
         "other": "{count} files saved: {name} and the single frames"
@@ -332,18 +328,30 @@
     "template.error.picture.text": "Nothing was imported. Export the template again.",
     "template.error.tooLarge.title": "This file is too large",
     "template.error.tooLarge.text": "A template can have at most 100 MB.",
-    "batch.saveAll": "Save all",
     "batch.title": "Saving video previews",
+    "batch.template": "Template {name}",
     "batch.summary": {
-        "one": "Template {template}, {cols} × {rows} frame, {format}",
-        "other": "Template {template}, {cols} × {rows} frames, {format}"
+        "one": "{template}, {cols} × {rows} frame, {format}",
+        "other": "{template}, {cols} × {rows} frames, {format}"
     },
     "batch.pause": "Pause",
     "batch.cancel": "Cancel",
     "batch.progress": "Progress",
+    "batch.titlePaused": "Saving paused",
+    "batch.titleDone": "Saving finished",
+    "batch.resume": "Continue",
+    "batch.back": "Back to the videos",
     "batch.counts": {
-        "one": "{done} of {count} saved, {skipped} skipped",
-        "other": "{done} of {count} saved, {skipped} skipped"
+        "one": "{done} of {count} saved",
+        "other": "{done} of {count} saved"
+    },
+    "batch.skippedCount": {
+        "one": "{count} skipped",
+        "other": "{count} skipped"
+    },
+    "batch.failedCount": {
+        "one": "{count} failed",
+        "other": "{count} failed"
     },
     "batch.place": "Saved in: {folder}",
     "batch.log": "Download log",
@@ -356,6 +364,13 @@
     "batch.saved": "Saved",
     "batch.waiting": "Waiting",
     "batch.unreadable": "Not readable",
+    "batch.failed": "Failed",
+    "batch.notSaved": "Not saved",
+    "batch.downloads": "Download folder",
+    "batch.logTitle": "ClipSheet log",
+    "batch.stopped.denied": "Click “Continue” and allow access to the folder, or choose another one. Saving then goes on with this video.",
+    "batch.stopped.full": "Free up space on the drive and click “Continue”, or choose another folder. Saving then goes on with this video.",
+    "batch.stopped.gone": "Connect the drive again and click “Continue”, or choose another folder. Saving then goes on with this video.",
     "batch.reading": {
         "one": "{done} of {count} frame",
         "other": "{done} of {count} frames"

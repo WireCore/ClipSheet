@@ -2,13 +2,19 @@
 import { Alert, Button, Progress } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { t } from '../i18n';
+import { useBatch } from '../store/batch';
 import { useSave } from '../store/save';
+import { useVideos } from '../store/videos';
 import { focusHeading } from './focus';
 import { Download } from './icons';
 
 /** `locked`: why the sheet cannot be saved, or '' */
 const props = defineProps<{ locked: string }>();
 const { state, save, cancel, dismiss } = useSave();
+const { start } = useBatch();
+const { list } = useVideos();
+
+const readable = computed(() => list.value.filter(({ error }) => !error).length);
 
 const locked = computed(() => (state.value?.kind === 'running' ? '' : props.locked));
 
@@ -35,7 +41,7 @@ const announced = computed(() => {
 const progress = computed(() => {
     const now = state.value;
     if (now?.kind !== 'running') return '';
-    return t(now.unit === 'files' ? 'save.writing' : 'batch.reading', { done: now.done, count: now.count });
+    return t('batch.reading', { done: now.done, count: now.count });
 });
 
 const root = ref<HTMLElement>();
@@ -96,5 +102,14 @@ watch(
         <p v-if="locked" id="save-locked" class="text-center text-[13px] leading-normal text-pretty text-muted">
             {{ locked }}
         </p>
+        <Button
+            v-if="list.length > 1"
+            variant="outline"
+            class="h-11! w-full text-[15px]!"
+            :disabled="!readable || state?.kind === 'running'"
+            @click="start(list)"
+        >
+            {{ t('editor.saveAll', { count: readable }) }}
+        </Button>
     </div>
 </template>

@@ -1,7 +1,8 @@
-import { layout, type Rect } from '../core/layout';
+import { layout, SizeError, type Rect } from '../core/layout';
 import type { Settings } from '../core/settings';
 import { frameRequest } from '../core/times';
 import type { Engine } from '../engine/types';
+import type { Lang } from '../i18n';
 import type { Video } from '../store/videos';
 import { sheetContent } from './content';
 import { encode } from './encode';
@@ -10,24 +11,26 @@ import { drawBase, drawFrame, drawTop, measureHeader, type Assets } from './shee
 
 /**
  * Draws the sheet of a video that has been probed, at full size. The canvas takes up to 1 GB, so whoever gets it has to
- * set its size to 0 in the end. `onBitmap` gets every frame, in the size of the video with `s.singles`.
+ * set its size to 0 in the end. `onBitmap` gets every frame, in the size of the video with `s.singles`. The next frame is
+ * read when `onFrame` and `onBitmap` are done.
  */
 export async function drawSheet(
     engine: Engine,
     v: Video,
     s: Settings,
     a: Assets,
-    onFrame: (done: number) => void,
+    locale: Lang,
+    onFrame: (done: number) => unknown,
     signal: AbortSignal,
-    onBitmap?: (index: number, time: number, bitmap: ImageBitmap) => Promise<void>
+    onBitmap?: (index: number, bitmap: ImageBitmap) => Promise<void>
 ): Promise<{ canvas: OffscreenCanvas; cells: Rect[] }> {
     const info = v.info!;
-    const content = sheetContent({ file: v.file, info }, s);
+    const content = sheetContent({ file: v.file, info }, s, locale);
     await loadFonts(s, JSON.stringify(content));
     const measure = new OffscreenCanvas(1, 1).getContext('2d')!;
     const l = layout(s, info.width / info.height, measureHeader(measure, s, content));
-    // Normally nobody gets here with it, because saving is locked
-    if (l.tooLarge || l.tooTight) throw new Error('size of the image');
+    // For a single video saving is locked
+    if (l.tooLarge || l.tooTight) throw new SizeError(l.tooLarge ? 'tooLarge' : 'tooTight');
     const { w, h } = l.cells[0]!;
     const zoom = s.singles ? 1 : Math.min(1, Math.max(w / info.width, h / info.height));
     const request = frameRequest(info, s, v.overrides, zoom);
@@ -42,11 +45,11 @@ export async function drawSheet(
         for await (const { index, time, bitmap } of engine.frames(v.file, request, signal)) {
             try {
                 drawFrame(ctx, l, s, index, bitmap, time);
-                await onBitmap?.(index, time, bitmap);
+                await onBitmap?.(index, bitmap);
             } finally {
                 bitmap.close();
             }
-            onFrame(++done);
+            await onFrame(++done);
         }
         drawTop(ctx, l, s, content, a);
         signal.throwIfAborted();
@@ -64,30 +67,32 @@ export async function encodeSheet(canvas: OffscreenCanvas, format: Settings['for
     return encode(canvas, format, quality);
 }
 
-/** With `s.singles` every frame is also an image of its own, in the size of the video and without time stamp or border */
+/**
+ * The file of a video. With `s.singles`, `onSingle` gets every frame as an image of its own, in the size of the video and
+ * without time stamp or border, as soon as it is read.
+ */
 export async function exportSheet(
     engine: Engine,
     v: Video,
     s: Settings,
     a: Assets,
-    onFrame: (done: number) => void,
+    locale: Lang,
+    onFrame: (done: number) => unknown,
+    onSingle: (index: number, blob: Blob) => Promise<unknown>,
     signal: AbortSignal
-): Promise<{ sheet: Blob; singles: { index: number; time: number; blob: Blob }[] }> {
+): Promise<Blob> {
     const single = new OffscreenCanvas(1, 1);
-    const singles: { index: number; time: number; blob: Blob }[] = [];
-    const keep = async (index: number, time: number, bitmap: ImageBitmap) => {
+    const encodeSingle = async (index: number, bitmap: ImageBitmap) => {
         single.width = bitmap.width;
         single.height = bitmap.height;
         single.getContext('2d')!.drawImage(bitmap, 0, 0);
         bitmap.close();
-        singles.push({ index, time, blob: await encode(single, s.format, s.quality) });
+        await onSingle(index, await encode(single, s.format, s.quality));
     };
     let canvas: OffscreenCanvas | null = null;
     try {
-        ({ canvas } = await drawSheet(engine, v, s, a, onFrame, signal, s.singles ? keep : undefined));
-        const sheet = await encodeSheet(canvas, s.format, s.quality);
-        signal.throwIfAborted();
-        return { sheet, singles: singles.sort((one, other) => one.index - other.index) };
+        ({ canvas } = await drawSheet(engine, v, s, a, locale, onFrame, signal, s.singles ? encodeSingle : undefined));
+        return await encodeSheet(canvas, s.format, s.quality);
     } finally {
         // They would otherwise stay until the next garbage collection
         single.width = single.height = 0;

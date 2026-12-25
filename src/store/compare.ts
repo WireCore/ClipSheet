@@ -177,7 +177,7 @@ async function open(): Promise<void> {
     if (!video?.info || video.error) return;
     const { signal } = (controller = new AbortController());
     const image = snapshot(video);
-    const { s } = image;
+    const { v, s, locale } = image;
     const before = look.value;
     quality.value = s.quality;
     const progress = (done: number) => {
@@ -186,8 +186,8 @@ async function open(): Promise<void> {
     progress(0);
     try {
         await alone(signal, async () => {
-            const sheet = await drawWith(image, signal, (v, s, assets) =>
-                drawSheet(engine, v, s, assets, progress, signal)
+            const sheet = await drawWith(image.pictures, signal, (assets) =>
+                drawSheet(engine, v, s, assets, locale, progress, signal)
             );
             // Frames that the preview has not decided yet can be other ones when the image is saved
             const lasting = image.final && look.value === before;

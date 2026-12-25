@@ -43,7 +43,7 @@ beforeEach(async () => {
     vi.stubGlobal('window', {});
     vi.stubGlobal('document', { createElement: () => ({ click() {} }) });
     shift = 2;
-    exportSheet.mockReset().mockResolvedValue({ sheet: new Blob(['x']), singles: [] });
+    exportSheet.mockReset().mockResolvedValue(new Blob(['x']));
     videos = (await import('../../src/store/videos')).useVideos();
     saving = (await import('../../src/store/save')).useSave();
     change = (await import('../../src/store/settings')).useSettings().change;
@@ -102,7 +102,7 @@ test('an empty list ends the save', async () => {
     });
     const done = saving.save();
     await vi.advanceTimersByTimeAsync(0);
-    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'frames' });
+    expect(saving.state.value).toMatchObject({ kind: 'running' });
     videos.remove([videos.current.value!.id]);
     await vi.advanceTimersByTimeAsync(0);
     expect(signal.aborted).toBe(true);
@@ -110,16 +110,45 @@ test('an empty list ends the save', async () => {
     expect(saving.state.value).toEqual({ kind: 'cancelled', written: 0 });
 });
 
-test('counts the files while they are written', async () => {
+type Single = (index: number, blob: Blob) => Promise<void>;
+
+test('writes every single frame before the next one, and the sheet last', async () => {
+    const names: string[] = [];
+    vi.stubGlobal('document', {
+        createElement: () => ({
+            click: () => {},
+            set download(name: string) {
+                names.push(name);
+            },
+        }),
+    });
     await open();
-    const blob = new Blob(['x']);
-    exportSheet.mockResolvedValue({ sheet: blob, singles: [0, 1].map((index) => ({ index, time: 0, blob })) });
+    exportSheet.mockImplementation(async (...args: unknown[]) => {
+        const single = args[6] as Single;
+        for (const index of [1, 0]) {
+            await single(index, new Blob(['x']));
+            expect(names.at(-1)).toBe(`a_4x5_0${index + 1}.jpg`);
+        }
+        return new Blob(['x']);
+    });
+    await saved();
+    expect(names).toEqual(['a_4x5_02.jpg', 'a_4x5_01.jpg', 'a_4x5.jpg']);
+    expect(saving.state.value).toMatchObject({ kind: 'saved', name: 'a_4x5.jpg', count: 3 });
+});
+
+test('counts what was written before it was cancelled', async () => {
+    await open();
+    exportSheet.mockImplementation(async (...args: unknown[]) => {
+        for (const index of Array(20).keys()) await (args[6] as Single)(index, new Blob(['x']));
+        return new Blob(['x']);
+    });
     const done = saving.save();
     await vi.advanceTimersByTimeAsync(200);
-    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'files', done: 1, count: 3 });
+    // While the second one is written, which ends
+    saving.cancel();
     await vi.advanceTimersByTimeAsync(1000);
     await done;
-    expect(saving.state.value).toMatchObject({ kind: 'saved', count: 3 });
+    expect(saving.state.value).toEqual({ kind: 'cancelled', written: 2 });
 });
 
 test('an export has its own copies of the pictures that are switched on, and closes them', async () => {
@@ -143,7 +172,7 @@ test('an export has its own copies of the pictures that are switched on, and clo
         store.remove('logo');
         // The one of the preview, and not the one that is being drawn
         expect(closed).toEqual([2]);
-        return { sheet: new Blob(['x']), singles: [] };
+        return new Blob(['x']);
     });
     await saved();
     expect(saving.state.value?.kind).toBe('saved');
@@ -170,7 +199,7 @@ test('waits for a picture that is still being read, and saves what was set at th
     const done = saving.save();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(exportSheet).not.toHaveBeenCalled();
-    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'frames', done: 0, count: 20 });
+    expect(saving.state.value).toMatchObject({ kind: 'running', done: 0, count: 20 });
 
     // Another template with another logo, a size that cannot be saved, another video, and the first one is removed
     apply('dense');

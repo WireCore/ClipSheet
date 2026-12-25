@@ -1,81 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULTS, type Settings } from '../../src/core/settings';
-import { Output } from '../../src/files/output';
+import { LockedFile, Output } from '../../src/files/output';
+import { Folder } from './folder';
 
 const file = (text: string) => new Blob([text]);
-
-/** Like a folder on Windows and macOS: names are found without regard to case. NTFS compares them in upper case. */
-class Folder {
-    kind = 'directory';
-    fold = (name: string) => name.toUpperCase();
-    /** Runs when the folder has been listed, for other programs that write at the same time */
-    listed = () => {};
-    /** Runs while a file is being written */
-    writing = () => {};
-    entries = new Map<string, Folder | { kind: 'file'; name: string; text: string }>();
-    fail: 'write' | 'close' | null = null;
-    aborted = 0;
-    name: string;
-    constructor(name = 'root') {
-        this.name = name;
-    }
-    async *values() {
-        for (const entry of this.entries.values())
-            yield entry instanceof Folder ? entry : this.handle(entry as { kind: 'file'; name: string; text: string });
-        this.listed();
-    }
-    handle(entry: { kind: 'file'; name: string; text: string }) {
-        return {
-            kind: 'file',
-            name: entry.name,
-            createWritable: async () => {
-                let text = '';
-                const check = (step: string) => {
-                    if (this.fail === step) throw new DOMException('', 'QuotaExceededError');
-                };
-                return {
-                    write: async (blob: Blob) => {
-                        check('write');
-                        text += await blob.text();
-                        this.writing();
-                    },
-                    close: async () => {
-                        check('close');
-                        entry.text = text;
-                    },
-                    abort: async () => {
-                        this.aborted++;
-                        if (this.fail === 'close') throw new TypeError('closed');
-                    },
-                };
-            },
-        };
-    }
-    async getFileHandle(name: string, { create = false } = {}) {
-        let entry = this.entries.get(this.fold(name));
-        if (!entry && !create) throw new DOMException('', 'NotFoundError');
-        if (!entry) this.entries.set(this.fold(name), (entry = { kind: 'file', name, text: '' }));
-        if (entry instanceof Folder) throw new DOMException('', 'TypeMismatchError');
-        return this.handle(entry);
-    }
-    async getDirectoryHandle(name: string, { create = false } = {}) {
-        let entry = this.entries.get(this.fold(name));
-        if (!entry && !create) throw new DOMException('', 'NotFoundError');
-        if (!entry) this.entries.set(this.fold(name), (entry = new Folder(name)));
-        return entry;
-    }
-    async removeEntry(name: string) {
-        this.entries.delete(this.fold(name));
-    }
-    put(name: string, text: string) {
-        this.entries.set(this.fold(name), { kind: 'file', name, text });
-    }
-    files(): Record<string, unknown> {
-        return Object.fromEntries(
-            [...this.entries.values()].map((e) => [e.name, e instanceof Folder ? e.files() : e.text])
-        );
-    }
-}
 
 let folder: Folder;
 beforeEach(() => (folder = new Folder()));
@@ -135,7 +63,7 @@ describe.each(['number', 'overwrite'] as const)('names that only the folder find
         expect(await out.write('late.jpg', [], file('new'))).toBe('late_2.jpg');
         expect(folder.files()['late.jpg']).toBe('other');
         folder.fail = 'write';
-        folder.listed = () => folder.put('later.jpg', 'other');
+        folder.put('later.jpg', 'other');
         await expect(out.write('later.jpg', [], file('new'))).rejects.toThrow(DOMException);
         expect(folder.files()['later.jpg']).toBe('other');
     });
@@ -214,6 +142,68 @@ test('an existing file is overwritten once in a run', async () => {
         expect(await out.write('a.jpg', [name], file(name))).toBe('a.jpg');
         expect(sub.files()).toEqual({ 'a.jpg': name });
     }
+});
+
+test('an inexact folder name does not keep other folders from being overwritten', async () => {
+    for (const name of ['One', 'Two']) {
+        const sub = new Folder(name);
+        sub.put('a.jpg', 'old');
+        folder.entries.set(folder.fold(name), sub);
+    }
+    const out = output({ existing: 'overwrite' });
+    expect(await out.write('a.jpg', ['one'], file('1'))).toBe('a_2.jpg');
+    expect(await out.write('b.jpg', ['one'], file('2'))).toBe('b.jpg');
+    expect(await out.write('a.jpg', ['Two'], file('3'))).toBe('a.jpg');
+    // The same folder, now spelled right: only what is not from this run
+    expect(await out.write('b.jpg', ['One'], file('4'))).toBe('b_2.jpg');
+    expect(await out.write('a.jpg', ['One'], file('5'))).toBe('a.jpg');
+    expect(folder.files()).toEqual({
+        One: { 'a.jpg': '5', 'a_2.jpg': '1', 'b.jpg': '2', 'b_2.jpg': '4' },
+        Two: { 'a.jpg': '3' },
+    });
+});
+
+test('another target can be the same folder, or be inside of the first one', async () => {
+    const sub = new Folder('x');
+    sub.put('b.jpg', 'old');
+    folder.entries.set(folder.fold('x'), sub);
+    const out = output({ existing: 'overwrite' });
+    expect(await out.write('a.jpg', [], file('1'))).toBe('a.jpg');
+    expect(await out.write('a.jpg', ['x'], file('2'))).toBe('a.jpg');
+    out.target = folder.again() as unknown as FileSystemDirectoryHandle;
+    expect(await out.write('a.jpg', [], file('3'))).toBe('a_2.jpg');
+    out.target = sub.again() as unknown as FileSystemDirectoryHandle;
+    expect(await out.write('a.jpg', [], file('4'))).toBe('a_2.jpg');
+    expect(await out.write('b.jpg', [], file('5'))).toBe('b.jpg');
+    expect(folder.files()).toEqual({
+        'a.jpg': '1',
+        'a_2.jpg': '3',
+        x: { 'a.jpg': '2', 'a_2.jpg': '4', 'b.jpg': '5' },
+    });
+});
+
+test('looks at the folders above only once', async () => {
+    const out = output();
+    for (let i = 0; i < 20; i++) await out.write('a.jpg', ['x', 'y'], file('1'));
+    expect(folder.listings).toBe(1);
+});
+
+test('tells one file that cannot be replaced from a folder that cannot be written to', async () => {
+    folder.put('old.jpg', 'old');
+    folder.fail = 'write';
+    folder.error = 'NoModificationAllowedError';
+    const out = output({ existing: 'overwrite' });
+    await expect(out.write('old.jpg', [], file('x'))).rejects.toThrow(LockedFile);
+    await expect(out.write('new.jpg', [], file('x'))).rejects.not.toThrow(LockedFile);
+    expect(folder.files()).toEqual({ 'old.jpg': 'old' });
+});
+
+test('knows the name of the next file', async () => {
+    folder.put('a.jpg', 'old');
+    const out = output();
+    expect(await out.nameFor('a.jpg', [])).toBe('a_2.jpg');
+    expect(await out.write('a.jpg', [], file('1'))).toBe('a_2.jpg');
+    expect(await out.nameFor('a.jpg', [])).toBe('a_3.jpg');
 });
 
 test('a file that another program wrote during the run is kept', async () => {

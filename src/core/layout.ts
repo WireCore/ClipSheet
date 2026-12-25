@@ -20,6 +20,15 @@ export interface Layout {
     tooTight: boolean;
 }
 
+/** The image cannot be made in this size; `reason` as in `Layout` */
+export class SizeError extends Error {
+    reason: 'tooLarge' | 'tooTight';
+    constructor(reason: SizeError['reason']) {
+        super('size of the image');
+        this.reason = reason;
+    }
+}
+
 /** The width at which the pixel values of the settings are meant */
 export const BASE_WIDTH = 820;
 const HEADER_GAP = 12;

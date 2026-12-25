@@ -125,6 +125,8 @@ test('every read error has its texts', () => {
 test('every error while saving has its texts', () => {
     for (const code of ['denied', 'full', 'gone', 'image', 'write'])
         for (const part of ['title', 'text']) expect(de).toHaveProperty([`save.error.${code}.${part}`]);
+    // These pause a run
+    for (const code of ['denied', 'full', 'gone']) expect(de).toHaveProperty([`batch.stopped.${code}`]);
 });
 
 test('every error of a picture has its texts', () => {

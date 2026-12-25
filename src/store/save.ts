@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, toRaw, watch } from 'vue';
+import { SizeError } from '../core/layout';
 import { nameParts, outputName, safeName, withSuffix } from '../core/filename';
 import type { Settings } from '../core/settings';
 import { exportSheet } from '../draw/export';
@@ -6,13 +7,14 @@ import type { Assets } from '../draw/sheet';
 import { abortable } from '../engine/abortable';
 import { ReadError } from '../engine/types';
 import { Output } from '../files/output';
+import { lang, type Lang } from '../i18n';
 import { usePictures } from './pictures';
 import { useSettings } from './settings';
 import { engine, holdEngine, usedTimes, useVideos, type Video } from './videos';
 
-/** `unit`: what is counted; `written`: files finished before the end; `error`: start of the keys of the texts */
+/** `done`, `count`: frames; `written`: files finished before the end; `error`: start of the keys of the texts */
 type SaveState =
-    | { kind: 'running'; video: string; unit: 'frames' | 'files'; done: number; count: number }
+    | { kind: 'running'; video: string; done: number; count: number }
     | { kind: 'saved'; name: string; count: number; download: boolean }
     | { kind: 'cancelled'; written: number }
     | { kind: 'failed'; error: string; video: string; written: number };
@@ -54,7 +56,8 @@ export function imageName({ file, info }: Pick<Video, 'file' | 'info'>, s: Setti
 
 const errorOf = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error.name : '');
 
-function writeError(error: unknown): string {
+/** Start of the keys of the texts */
+export function writeError(error: unknown): string {
     const texts: Record<string, string> = {
         NotAllowedError: 'denied',
         SecurityError: 'denied',
@@ -66,7 +69,7 @@ function writeError(error: unknown): string {
 }
 
 /** Gives back nothing if the user closes the dialog */
-async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> {
+export async function chooseFolder(): Promise<FileSystemDirectoryHandle | null> {
     try {
         return (folder.value = await window.showDirectoryPicker!({ mode: 'readwrite' }));
     } catch (error) {
@@ -104,46 +107,95 @@ export function alone<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T>
     return abortable(run, signal);
 }
 
-/** What belongs into the image of a video at this moment, whatever changes until it is drawn */
-export function snapshot(video: Video) {
-    const times = current.value === video ? usedTimes() : null;
-    return {
-        v: { ...video, overrides: times ?? { ...video.overrides } } as Video,
-        s: structuredClone(toRaw(settings)),
-        /** Never rejects */
-        pictures: taken(),
-        /** The preview has all its frames, so they are the ones of every image with these settings */
-        final: !!times,
-    };
-}
+/** A video with the frames that it has at this moment */
+export const copyVideo = (video: Video): Video => ({
+    ...video,
+    overrides: (current.value === video && usedTimes()) || { ...video.overrides },
+});
 
-/** Holds the engine for `draw`, once the pictures are read */
+/** What belongs into every image at this moment, whatever changes until it is drawn */
+export const copyLook = () => ({
+    s: structuredClone(toRaw(settings)),
+    /** Never rejects */
+    pictures: taken(),
+    locale: lang.value,
+});
+
+export const snapshot = (video: Video) => ({
+    v: copyVideo(video),
+    ...copyLook(),
+    /** The preview has all its frames, so they are the ones of every image with these settings */
+    final: current.value === video && !!usedTimes(),
+});
+
+/** Holds the engine for `job`, once the pictures are read */
 export async function drawWith<T>(
-    { v, s, pictures }: ReturnType<typeof snapshot>,
+    pictures: ReturnType<typeof taken>,
     signal: AbortSignal,
-    draw: (v: Video, s: Settings, assets: Assets) => Promise<T>
+    job: (assets: Assets) => Promise<T>
 ): Promise<T> {
     const blobs = await abortable(pictures, signal);
-    return withAssets(blobs, (assets) => holdEngine(() => draw(v, s, assets)));
+    return withAssets(blobs, (assets) => holdEngine(() => job(assets)));
 }
 
-/** Start of the keys of the texts for an image that could not be made */
-export const imageError = (error: unknown) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
+/** A file could not be written; `key`: start of the keys of the texts */
+export class WriteError extends Error {
+    key: string;
+    constructor(error: unknown) {
+        super(String(error));
+        this.key = writeError(error);
+    }
+}
 
-let busy = false;
+/** Start of the keys of the texts for an image that could not be made or saved */
+export function imageError(error: unknown): string {
+    if (error instanceof ReadError) return `error.${error.code}`;
+    if (error instanceof SizeError) return `preview.${error.reason}`;
+    return error instanceof WriteError ? error.key : 'save.error.image';
+}
+
+/** The subfolders into which the image of a video goes */
+export const outputPath = ({ path }: Video, s: Settings) => {
+    if (s.target === 'beside') return path;
+    return s.keepTree ? path.map(safeName).filter(Boolean) : [];
+};
+
+/**
+ * Makes the files of a video that has been probed and writes each as soon as it is there, the sheet last. Gives back the
+ * name of the sheet. `files` works like `Output`.
+ */
+export async function saveVideo(
+    { v, s, locale }: { v: Video; s: Settings; locale: Lang },
+    assets: Assets,
+    files: { nameFor(name: string): Promise<string>; write(name: string, blob: Blob): Promise<string> },
+    onFrame: (done: number) => unknown,
+    signal: AbortSignal
+): Promise<string> {
+    const name = imageName(v, s);
+    /** The single frames are named after it */
+    let sheetName: string | undefined;
+    const single = async (index: number, blob: Blob) => {
+        sheetName ??= await files.nameFor(name);
+        await files.write(withSuffix(sheetName, `_${String(index + 1).padStart(2, '0')}`), blob);
+    };
+    return files.write(name, await exportSheet(engine, v, s, assets, locale, onFrame, single, signal));
+}
+
+/** Only one image or one run of many at a time is saved, from the click to the end */
+export const busy = ref(false);
 
 /** Has to be called directly in the click, because the browser asks the user for access */
 async function save(): Promise<void> {
     const video = current.value;
-    if (busy || !video?.info || video.error) return;
+    if (busy.value || !video?.info || video.error) return;
     const beside = place.value === 'beside';
     // The click counts for everything, however long the dialogs and the waiting take
     const image = snapshot(video);
     const { v, s } = image;
     s.target = beside ? 'beside' : 'folder';
-    busy = true;
+    busy.value = true;
     const own = (controller = new AbortController());
-    let written = 0;
+    let output: Output | null = null;
     let errorKey: (error: unknown) => string = writeError;
     try {
         let target = beside ? video.folder : folder.value;
@@ -152,36 +204,34 @@ async function save(): Promise<void> {
         if (target && (await target.requestPermission({ mode: 'readwrite' })) !== 'granted')
             throw new DOMException('', 'NotAllowedError');
 
-        const running = (unit: 'frames' | 'files', done: number, count: number) =>
-            (state.value = { kind: 'running', video: video.file.name, unit, done, count });
+        errorKey = imageError;
         const progress = (done: number) => {
-            if (!own.signal.aborted) running('frames', done, s.cols * s.rows);
+            if (own.signal.aborted) return;
+            state.value = { kind: 'running', video: video.file.name, done, count: s.cols * s.rows };
         };
         progress(0);
-        errorKey = imageError;
-        const { sheet, singles } = await alone(own.signal, () =>
-            drawWith(image, own.signal, (v, s, assets) => exportSheet(engine, v, s, assets, progress, own.signal))
-        );
-
-        errorKey = writeError;
-        const output = new Output(target, s);
-        const path = beside ? v.path : s.keepTree ? v.path.map(safeName).filter(Boolean) : [];
-        const write = async (name: string, blob: Blob) => {
-            running('files', written, 1 + singles.length);
-            const result = await output.write(name, path, blob, own.signal);
-            written++;
-            return result;
+        const out = (output = new Output(target, s));
+        const path = outputPath(v, s);
+        const failed = (error: unknown) => {
+            throw new WriteError(error);
         };
-        const name = await write(imageName(v, s), sheet);
-        for (const { index, blob } of singles)
-            await write(withSuffix(name, `_${String(index + 1).padStart(2, '0')}`), blob);
-        state.value = { kind: 'saved', name, count: written, download: !target };
+        const files = {
+            nameFor: (name: string) => out.nameFor(name, path).catch(failed),
+            write: (name: string, blob: Blob) => out.write(name, path, blob, own.signal).catch(failed),
+        };
+        const name = await alone(own.signal, () =>
+            drawWith(image.pictures, own.signal, (assets) => saveVideo(image, assets, files, progress, own.signal))
+        );
+        state.value = { kind: 'saved', name, count: out.count, download: !target };
     } catch (error) {
+        // Cancelling does not wait for the image, but for the file: only then it is known whether it counts
+        await output?.settled;
+        const written = output?.count ?? 0;
         state.value = own.signal.aborted
             ? { kind: 'cancelled', written }
             : { kind: 'failed', error: errorKey(error), video: video.file.name, written };
     } finally {
-        busy = false;
+        busy.value = false;
     }
 }
 

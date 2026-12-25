@@ -64,9 +64,8 @@ export async function setLang(wanted: Lang): Promise<void> {
     document.documentElement.dir = LANGS.find((l) => l.code === next)!.dir;
 }
 
-/** `{name}` is replaced by `params.name`; `params.count` chooses the plural form */
-export function t(key: string, params: Record<string, string | number> = {}): string {
-    let locale = lang.value;
+/** `{name}` is replaced by `params.name`; `params.count` chooses the plural form. `locale`: one that was loaded */
+export function t(key: string, params: Record<string, string | number> = {}, locale = lang.value): string {
     let message = messages[locale]?.[key];
     if (message === undefined) {
         locale = 'en';
@@ -79,6 +78,8 @@ export function t(key: string, params: Record<string, string | number> = {}): st
             : (message[new Intl.PluralRules(locale).select(Number(params.count))] ?? message.other!);
     return form.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match));
 }
+
+export type Translate = typeof t;
 
 export function detectLang(navigatorLanguages: readonly string[]): Lang {
     for (const tag of navigatorLanguages) {

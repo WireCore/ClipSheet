@@ -153,12 +153,12 @@ test('saves every frame as its own file, also as downloads', async ({ page }) =>
     await expect(alert(page, '21 Dateien als Download gespeichert: vp9_4x5.jpg')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => downloads.length).toBe(21);
     const numbers = Array.from({ length: 20 }, (_, i) => `vp9_4x5_${String(i + 1).padStart(2, '0')}.jpg`);
-    expect(downloads.map(({ name }) => name)).toEqual(['vp9_4x5.jpg', ...numbers]);
+    expect(downloads.map(({ name }) => name)).toEqual([...numbers, 'vp9_4x5.jpg']);
     for (const { path } of downloads) {
         const bytes = new Uint8Array(readFileSync(await path));
         expect(strip(bytes)).toEqual(bytes);
     }
-    const last = [...readFileSync(await downloads.at(-1)!.path)];
+    const last = [...readFileSync(await downloads.at(-2)!.path)];
     const size = await page.evaluate(async (data) => {
         const { width, height } = await createImageBitmap(new Blob([new Uint8Array(data)]));
         return [width, height];
@@ -256,15 +256,8 @@ test('cancels, and leaves the finished files', async ({ page }) => {
     await saveButton(page).press('Enter');
     await expect(saveButton(page)).toHaveAttribute('aria-busy', 'true');
     await expect(page.getByRole('progressbar')).toBeVisible();
-    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /^([3-9]|1\d) von 20 Bildern$/);
-    await page.getByRole('button', { name: 'Abbrechen' }).click();
-    await expect(alert(page, 'Speichern abgebrochen')).toBeVisible();
-    await expect(saveButton(page)).toBeFocused();
-    expect(downloads).toBe(0);
-
-    await saveButton(page).click();
     await expect.poll(() => downloads, { timeout: 30_000 }).toBeGreaterThan(1);
-    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /^\d+ von 21 Dateien$/);
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /^([2-9]|1\d) von 20 Bildern$/);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(alert(page, /Speichern abgebrochen.*Dateien sind schon gespeichert/)).toBeVisible();
     expect(downloads).toBeLessThan(21);

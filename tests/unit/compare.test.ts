@@ -86,7 +86,7 @@ beforeEach(async () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void urls.delete(url));
     canvas = new Canvas(1920, 1400);
     drawSheet.mockReset().mockResolvedValue({ canvas, cells: [{ x: 500, y: 500, w: 470, h: 264 }] });
-    exportSheet.mockReset().mockResolvedValue({ sheet: new Blob(['x']), singles: [] });
+    exportSheet.mockReset().mockResolvedValue(new Blob(['x']));
     videos = (await import('../../src/store/videos')).useVideos();
     saving = (await import('../../src/store/save')).useSave();
     comparing = (await import('../../src/store/compare')).useCompare();
@@ -215,7 +215,7 @@ test('closing while it is being drawn ends the drawing, and reading goes on in t
     let signal!: AbortSignal;
     drawSheet.mockImplementationOnce((...args: unknown[]) => {
         signal = args.at(-1) as AbortSignal;
-        (args[4] as (done: number) => void)(3);
+        (args[5] as (done: number) => void)(3);
         return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
     });
     void comparing.open();
@@ -260,8 +260,9 @@ test('a comparison waits for a save', async () => {
     void comparing.open();
     await tick();
     expect(drawSheet).not.toHaveBeenCalled();
-    finish({ sheet: new Blob(['x']), singles: [] });
-    await tick();
+    finish(new Blob(['x']));
+    // Until the file is written
+    await tick(200);
     expect(drawSheet).toHaveBeenCalledTimes(1);
 });
 
@@ -362,8 +363,9 @@ test('compares what was set when it was opened', async () => {
     await tick();
     void comparing.open();
     store.change({ cols: 6 });
-    finish({ sheet: new Blob(['x']), singles: [] });
-    await tick();
+    finish(new Blob(['x']));
+    // Until the file is written
+    await tick(200);
     expect(drawSheet.mock.lastCall![2]).toMatchObject({ cols: 4 });
     expect(comparing.state.value).toMatchObject({ count: 20 });
     part[0]!.finish(1);

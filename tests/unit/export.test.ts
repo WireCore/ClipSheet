@@ -21,6 +21,7 @@ test('refuses a size that cannot be saved, before it takes any memory', async ()
             video,
             { ...DEFAULTS, fixedSize: true, ...patch },
             { image: null, logo: null },
+            'en',
             () => {},
             new AbortController().signal
         );

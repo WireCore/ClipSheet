@@ -165,7 +165,8 @@ function nextStep(signal: AbortSignal): Promise<void> | null {
     return busyWith && readThumbnail(busyWith, busyWith.info!, signal);
 }
 
-async function probe(video: Video, signal: AbortSignal) {
+/** Fills in `info` or `error` */
+export async function probe(video: Video, signal: AbortSignal) {
     try {
         video.info = await engine.probe(video.file, signal);
     } catch (error) {

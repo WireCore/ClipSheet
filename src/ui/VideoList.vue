@@ -4,11 +4,15 @@ import { computed, nextTick, ref } from 'vue';
 import { bytes, clock } from '../core/format';
 import { pickFiles, pickFolder } from '../files/intake';
 import { lang, t } from '../i18n';
+import { useBatch } from '../store/batch';
+import { useSave } from '../store/save';
 import { useVideos, type Video } from '../store/videos';
-import { Film, Folder, Plus, Trash, Warning } from './icons';
+import { Download, Film, Folder, Plus, Trash, Warning } from './icons';
 
 const emit = defineEmits<{ choose: [] }>();
 const { list, current, selected, query, remove, take, taking, nothingFound } = useVideos();
+const { start } = useBatch();
+const { state: saving } = useSave();
 
 const shown = computed(() => {
     const text = query.value.trim().toLowerCase();
@@ -16,6 +20,8 @@ const shown = computed(() => {
 });
 const picked = computed(() => shown.value.filter(({ id }) => selected.value.has(id)).length);
 const all = computed(() => (picked.value ? picked.value === shown.value.length || 'indeterminate' : false));
+
+const chosen = computed(() => list.value.filter(({ id }) => selected.value.has(id)));
 
 const additions = computed(() => [
     { value: 'files', label: t('start.chooseVideos'), icon: Film },
@@ -129,6 +135,14 @@ async function removeSelected() {
             {{ nothingFound ? t('start.noVideos') : '' }}
         </p>
         <div v-if="selected.size" class="flex flex-col gap-2 rounded-xl border border-line-2 p-3">
+            <Button
+                block
+                :leading-icon="Download"
+                :disabled="chosen.every(({ error }) => error) || saving?.kind === 'running'"
+                @click="start(chosen)"
+            >
+                {{ t('list.saveSelection') }}
+            </Button>
             <Button variant="outline" block :leading-icon="Trash" @click="removeSelected">
                 {{ t('list.remove') }}
             </Button>

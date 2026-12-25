@@ -13,15 +13,41 @@ const DOWNLOAD_PAUSE = 150;
  */
 const fold = (name: string) => name.normalize().toUpperCase().toLowerCase();
 
+/** An existing file cannot be replaced, for example because another program has it open. Others may still work. */
+export class LockedFile extends DOMException {
+    constructor() {
+        super('', 'NoModificationAllowedError');
+    }
+}
+
+/** What is known about a folder that gets files of this run */
+interface Place {
+    root: FileSystemDirectoryHandle;
+    path: string;
+    dir: FileSystemDirectoryHandle;
+    /** Its path is spelled exactly as the folders are. Otherwise it could be the same one as any other. */
+    exact: boolean;
+    /** Folded names of the files that were there before this run */
+    listed: Set<string>;
+    /** Those that were not overwritten yet. Only they may be. */
+    before: Set<string>;
+    /** Folded names of the files of this run */
+    written: Set<string>;
+}
+
 /** Writes the files of one run, which never overwrite each other. Without a folder they are downloads. */
 export class Output {
-    private written = new Set<string>();
-    /** By folder: what was there before the first file of this run and was not overwritten yet. Only that may be. */
-    private before = new Map<string, Set<string>>();
-    /** A folder was found under a name that is not in the list, so any other could be the same one */
-    private unsure = false;
-    private target: FileSystemDirectoryHandle | null;
+    /** Can be another one for the next file */
+    target: FileSystemDirectoryHandle | null;
+    /** Number of finished files */
+    count = 0;
+    /** Resolves when no file is being written any more, also after aborting */
+    settled: Promise<unknown> = Promise.resolve();
     private settings: Settings;
+    private places: Place[] = [];
+    /** Folded names of the files of this run in folders that are not `exact`, and so maybe in any folder */
+    private anywhere = new Set<string>();
+    private downloads = new Set<string>();
 
     constructor(target: FileSystemDirectoryHandle | null, s: Settings) {
         this.target = target;
@@ -29,54 +55,34 @@ export class Output {
     }
 
     /** Resolves with the name that the file got. Aborting leaves no half file, and an existing one as it was. */
-    async write(name: string, path: string[], blob: Blob, signal?: AbortSignal): Promise<string> {
-        signal?.throwIfAborted();
-        // Downloads all end up in one folder
-        const key = (n: string) => [...(this.target ? path : []), n].map(fold).join('/');
-        const used = (n: string) => this.written.has(key(n));
-        let result: string;
-        if (this.target) result = await this.save(this.target, name, path, blob, used, signal);
-        else await download((result = freeName(name, used)), blob);
-        this.written.add(key(result));
+    write(name: string, path: string[], blob: Blob, signal?: AbortSignal): Promise<string> {
+        const result = this.target ? this.save(name, path, blob, signal) : this.download(name, blob, signal);
+        this.settled = result.catch(() => {});
         return result;
     }
 
-    private async save(
-        target: FileSystemDirectoryHandle,
-        name: string,
-        path: string[],
-        blob: Blob,
-        used: (n: string) => boolean,
-        signal?: AbortSignal
-    ): Promise<string> {
-        let dir = target;
-        // The folder of a video exists, or it was removed in the meantime
-        const create = this.settings.target === 'folder';
-        for (const part of path) {
-            const parent = dir;
-            dir = await parent.getDirectoryHandle(part, { create });
-            if (!(await list(parent)).includes(part)) this.unsure = true;
-        }
+    /** The name that a file would get now */
+    async nameFor(name: string, path: string[]): Promise<string> {
+        return this.target ? (await this.find(name, path)).free : this.freeDownload(name);
+    }
 
-        // Read again for every file, because a run can take hours
-        const listed = await list(dir);
-        const folder = path.join('/');
-        const before = this.before.get(folder) ?? new Set(this.unsure ? [] : listed);
-        this.before.set(folder, before);
+    /** Downloads all end up in one folder */
+    private freeDownload(name: string) {
+        return freeName(name, (n) => this.downloads.has(fold(n)));
+    }
 
-        const folded = new Set(listed.map(fold));
-        const number = this.settings.existing === 'number';
-        const taken = new Set<string>();
-        let free: string;
-        let old: FileSystemFileHandle | 'folder' | null;
-        for (;;) {
-            free = freeName(name, (n) => taken.has(n) || used(n) || (number && folded.has(fold(n))));
-            old = await find(dir, free);
-            // Only the same name is certainly the same file
-            if (!old || (old !== 'folder' && !number && before.has(free) && listed.includes(free))) break;
-            taken.add(free);
-        }
+    private async download(name: string, blob: Blob, signal?: AbortSignal): Promise<string> {
+        signal?.throwIfAborted();
+        const free = this.freeDownload(name);
+        this.downloads.add(fold(free));
+        await download(free, blob);
+        this.count++;
+        return free;
+    }
 
+    private async save(name: string, path: string[], blob: Blob, signal?: AbortSignal): Promise<string> {
+        signal?.throwIfAborted();
+        const { dir, place, free, old } = await this.find(name, path);
         const file = old ?? (await dir.getFileHandle(free, { create: true }));
         let stream: FileSystemWritableFileStream | undefined;
         try {
@@ -87,10 +93,71 @@ export class Output {
         } catch (error) {
             await stream?.abort().catch(() => {});
             if (!old) await dir.removeEntry(free).catch(() => {});
+            else if (error instanceof DOMException && error.name === 'NoModificationAllowedError')
+                throw new LockedFile();
             throw error;
         }
-        before.delete(free);
+        this.count++;
+        place.before.delete(free);
+        place.written.add(fold(free));
+        if (!place.exact) this.anywhere.add(fold(free));
         return free;
+    }
+
+    /** The first free name, or the one of a file that may be overwritten, which is `old` */
+    private async find(name: string, path: string[]) {
+        const { dir, place } = await this.open(path);
+        const number = this.settings.existing === 'number';
+        const taken = new Set<string>();
+        for (;;) {
+            const free = freeName(
+                name,
+                (n) => taken.has(n) || place.written.has(fold(n)) || (number && place.listed.has(fold(n)))
+            );
+            const old = await find(dir, free);
+            if (!old) return { dir, place, free, old };
+            // Only the same name is certainly the same file. Listed again, because a run can take hours.
+            if (old !== 'folder' && !number && place.before.has(free) && (await list(dir)).includes(free))
+                return { dir, place, free, old };
+            taken.add(free);
+        }
+    }
+
+    private async open(path: string[]): Promise<{ dir: FileSystemDirectoryHandle; place: Place }> {
+        const root = this.target!;
+        // The folder of a video exists, or it was removed in the meantime
+        const create = this.settings.target === 'folder';
+        const parents = [];
+        let dir = root;
+        for (const part of path) {
+            parents.push(dir);
+            dir = await dir.getDirectoryHandle(part, { create });
+        }
+
+        const key = path.join('/');
+        let place = this.places.find((one) => one.root === root && one.path === key);
+        if (place) return { dir, place };
+        // The user can choose the same folder again, or one inside of another
+        for (const one of this.places)
+            if (one.root !== root && (await one.dir.isSameEntry(dir))) {
+                this.places.push((place = { ...one, root, path: key }));
+                return { dir, place };
+            }
+
+        let exact = true;
+        for (const [i, part] of path.entries()) exact &&= (await list(parents[i]!)).includes(part);
+        const names = await list(dir);
+        place = {
+            root,
+            path: key,
+            dir,
+            exact,
+            listed: new Set(names.map(fold)),
+            before: new Set(exact ? names.filter((name) => !this.anywhere.has(fold(name))) : []),
+            written: new Set(),
+        };
+        this.places.push(place);
+        return { dir, place };
     }
 }
 
