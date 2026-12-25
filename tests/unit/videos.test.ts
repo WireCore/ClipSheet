@@ -37,8 +37,9 @@ const engine = {
             yield { index, time, bitmap: bitmap as unknown as ImageBitmap };
         }
     },
-    onModule: () => {},
+    onModule: (callback: typeof module) => void (module = callback),
 };
+let module: (state: 'loading' | 'ready') => void;
 
 const info = { duration: 100, width: 1920, height: 1080 } as VideoInfo;
 const pick = (name: string, extra: Partial<Picked> = {}): Picked => ({
@@ -138,6 +139,53 @@ test('frames never appear with another video and are closed', async () => {
     expect(videos.current.value).toBeNull();
 });
 
+test('a frame that still arrives after the abort is closed and not shown', async () => {
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    let deliver!: () => void;
+    const late = { close: vi.fn() };
+    vi.spyOn(engine, 'frames').mockImplementationOnce(async function* () {
+        await new Promise<void>((resolve) => (deliver = resolve));
+        yield { index: 0, time: 1, bitmap: late as unknown as ImageBitmap };
+    });
+    last().answer(info);
+    await settle();
+    videos.current.value = videos.list.value[1]!;
+    deliver();
+    await settle();
+    expect(late.close).toHaveBeenCalledOnce();
+    expect(videos.frames.value).toEqual([]);
+    expect(videos.list.value[0]!.thumb).toBeNull();
+});
+
+test('says when the add-on is loaded for the chosen video, until the request ends', async () => {
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    last().answer(info);
+    await settle();
+    // The browser fails to decode, FFmpeg takes over
+    module('loading');
+    expect(videos.moduleLoading.value).toBe(true);
+    last().fail(new ReadError('module'));
+    await settle();
+    expect(videos.moduleLoading.value).toBe(false);
+
+    videos.retry(videos.current.value!);
+    module('loading');
+    expect(videos.moduleLoading.value).toBe(true);
+    videos.current.value = videos.list.value[1]!;
+    await settle();
+    expect(videos.moduleLoading.value).toBe(false);
+
+    last().answer(info);
+    await settle();
+    last().answer(undefined);
+    await settle();
+    // Another video in the background is no reason to explain anything
+    videos.add([pick('c.mp4')]);
+    expect(last().name).not.toBe('b.mp4');
+    module('loading');
+    expect(videos.moduleLoading.value).toBe(false);
+});
+
 test('new times are read after 200 ms, and only the frames that changed', async () => {
     await open();
     change({ gap: 10 });
@@ -233,6 +281,26 @@ test('an error while reading frames drops them; adding the file again reads it a
     expect(videos.list.value).toHaveLength(1);
     expect(videos.list.value[0]!.file).toBe(again.file);
     expect(last()).toMatchObject({ type: 'probe', name: 'a.mp4' });
+});
+
+test('adding the unreadable chosen video again does not wait for the others', async () => {
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    last().fail(new ReadError('damaged'));
+    await settle();
+    const running = last();
+    expect(running.name).toBe('b.mp4');
+    videos.add([pick('a.mp4')]);
+    expect(running.signal.aborted).toBe(true);
+    expect(last()).toMatchObject({ type: 'probe', name: 'a.mp4' });
+});
+
+test('the search ends with the list', () => {
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    videos.query.value = 'a';
+    videos.remove([videos.list.value[1]!.id]);
+    expect(videos.query.value).toBe('a');
+    videos.remove([videos.list.value[0]!.id]);
+    expect(videos.query.value).toBe('');
 });
 
 test('removing keeps a choice and stops what is no longer needed', async () => {

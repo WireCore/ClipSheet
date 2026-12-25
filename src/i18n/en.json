@@ -42,6 +42,7 @@
         "one": "Frame {index} of {count}, {time}",
         "other": "Frame {index} of {count}, {time}"
     },
+    "preview.frames": "Frames, use the arrow keys to move",
     "preview.hint": "Click a frame to swap it for another one",
     "preview.tooLarge.title": "The image gets too large",
     "preview.tooLarge.text": "The browser cannot save images this large. Choose a smaller size or fewer rows.",

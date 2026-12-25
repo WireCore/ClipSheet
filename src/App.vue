@@ -14,8 +14,12 @@ const { list, take } = useVideos();
 watch(() => list.value.length > 0, focusHeading);
 
 // On the whole window: anywhere else the browser would leave the page and open the dropped video
-const allow = (event: DragEvent) => event.preventDefault();
+const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
+const allow = (event: DragEvent) => {
+    if (hasFiles(event)) event.preventDefault();
+};
 const drop = (event: DragEvent) => {
+    if (!hasFiles(event)) return;
     event.preventDefault();
     void take(fromDrop(event));
 };

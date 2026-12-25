@@ -91,6 +91,29 @@ watchEffect(
     { flush: 'post' }
 );
 
+/** The frame that Tab goes to; the arrow keys reach the others */
+const active = ref(0);
+const tabStop = computed(() => Math.min(active.value, settings.cols * settings.rows - 1));
+
+/** The frames run from left to right in every language, so the arrows do, too */
+function moveFocus(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const { cols, rows } = settings;
+    const end = cols * rows - 1;
+    const from = tabStop.value;
+    const to = {
+        ArrowLeft: from - 1,
+        ArrowRight: from + 1,
+        ArrowUp: from - cols,
+        ArrowDown: from + cols,
+        Home: 0,
+        End: end,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    if (to >= 0 && to <= end) document.getElementById(`frame-${to}`)?.focus();
+}
+
 const place = ({ x, y, w, h }: Rect) => {
     const { width, height } = shown.value!;
     const percent = (part: number, whole: number) => `${(100 * part) / whole}%`;
@@ -110,7 +133,10 @@ const place = ({ x, y, w, h }: Rect) => {
             v-if="shown && !real.tooTight"
             class="relative mx-auto max-w-full shadow-[0_0_0_1px_var(--wc-line-2)]"
             :style="{ width: `${cssWidth}px`, aspectRatio: `${shown.width} / ${shown.height}` }"
+            role="toolbar"
+            :aria-label="t('preview.frames')"
             :aria-busy="reading"
+            @keydown="moveFocus"
         >
             <canvas ref="canvas" class="block size-full" aria-hidden="true" />
             <button
@@ -118,13 +144,18 @@ const place = ({ x, y, w, h }: Rect) => {
                 :id="`frame-${i}`"
                 :key="i"
                 type="button"
+                :tabindex="i === tabStop ? 0 : -1"
                 :aria-label="
                     t('preview.frame', { index: i + 1, count: shown.cells.length, time: clock(times[i] ?? 0) })
                 "
                 :aria-pressed="selected === i"
                 class="absolute cursor-pointer aria-pressed:shadow-[0_0_0_3px_#FFB020] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white focus-visible:inset-ring-4 focus-visible:inset-ring-black"
                 :style="place(cell)"
-                @click="selected = selected === i ? null : i"
+                @focus="active = i"
+                @click="
+                    active = i;
+                    selected = selected === i ? null : i;
+                "
             />
         </div>
         <slot v-if="!real.tooTight" />

@@ -7,6 +7,7 @@ import { lang, t } from '../i18n';
 import { useVideos, type Video } from '../store/videos';
 import { Film, Folder, Plus, Trash, Warning } from './icons';
 
+const emit = defineEmits<{ choose: [] }>();
 const { list, current, selected, query, remove, take, taking, nothingFound } = useVideos();
 
 const shown = computed(() => {
@@ -27,6 +28,11 @@ const details = ({ info, file, error }: Video) => {
     return info?.duration ? `${clock(info.duration)} · ${size}` : size;
 };
 
+function choose(video: Video) {
+    current.value = video;
+    emit('choose');
+}
+
 function select(videos: Video[], on: boolean) {
     const next = new Set(selected.value);
     for (const { id } of videos) {
@@ -40,16 +46,17 @@ const root = ref<HTMLElement>();
 async function removeSelected() {
     remove([...selected.value]);
     await nextTick();
-    // The button is gone
-    root.value?.querySelector<HTMLElement>('input[type=checkbox]')?.focus();
+    // The button is gone, and without videos to show the checkbox is disabled
+    root.value?.querySelector<HTMLElement>(`input[type=${shown.value.length ? 'checkbox' : 'search'}]`)?.focus();
 }
 </script>
 
 <template>
+    <!-- No scroll anchor in the narrow layout: the preview above grows while it is read and would be pushed away -->
     <nav
         ref="root"
         :aria-label="t('list.title')"
-        class="flex shrink-0 flex-col gap-2 border-line bg-card p-3 max-wide:order-3 max-wide:border-t wide:w-[272px] wide:overflow-y-auto wide:border-e"
+        class="flex shrink-0 flex-col gap-2 border-line bg-card p-3 max-wide:order-3 max-wide:border-t max-wide:[overflow-anchor:none] wide:w-[272px] wide:overflow-y-auto wide:border-e"
     >
         <div class="flex h-9 shrink-0 items-center justify-between ps-1.5">
             <h2 class="text-[13px] font-semibold text-muted">{{ t('list.title') }}</h2>
@@ -94,7 +101,7 @@ async function removeSelected() {
                     type="button"
                     :aria-current="video.id === current?.id"
                     class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 ps-2.5 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg"
-                    @click="current = video"
+                    @click="choose(video)"
                 >
                     <span
                         class="flex h-8 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-line"

@@ -42,6 +42,7 @@
         "one": "Bild {index} von {count}, {time}",
         "other": "Bild {index} von {count}, {time}"
     },
+    "preview.frames": "Bilder, mit den Pfeiltasten wechseln",
     "preview.hint": "Bild anklicken, um es gegen ein anderes auszutauschen",
     "preview.tooLarge.title": "Das Bild wird zu groß",
     "preview.tooLarge.text": "So große Bilder kann der Browser nicht speichern. Wähle eine kleinere Größe oder weniger Zeilen.",

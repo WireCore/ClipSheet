@@ -28,6 +28,16 @@ const state = computed(() => {
     return reading.value ? t('preview.reading') : '';
 });
 
+const main = ref<HTMLElement>();
+/** In the narrow layout the preview is far above the list */
+async function showPreview() {
+    // The breakpoint `wide`
+    if (matchMedia('(min-width: 69rem)').matches) return;
+    await nextTick();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    main.value?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+}
+
 const frame = ref<number | null>(null);
 watch([() => current.value?.id, count], () => (frame.value = null));
 async function closeFrame() {
@@ -39,8 +49,8 @@ async function closeFrame() {
 
 const noticeDismissed = ref(false);
 const noticeShown = computed(() => {
-    const info = current.value?.info;
-    return !noticeDismissed.value && (info ? info.reader === 'ffmpeg' : moduleLoading.value);
+    const slow = current.value?.info?.reader === 'ffmpeg' || moduleLoading.value;
+    return slow && !noticeDismissed.value;
 });
 function dismissNotice() {
     noticeDismissed.value = true;
@@ -52,8 +62,11 @@ const presets = computed(() => PRESETS.map(({ id }) => ({ value: id, label: t(`t
 
 <template>
     <div class="flex flex-1 flex-col wide:h-[calc(100dvh-3.5rem)] wide:flex-none wide:flex-row">
-        <VideoList />
-        <main class="flex min-w-0 flex-col gap-4 bg-bg-2 p-4 sm:px-6 sm:py-5 wide:flex-1 wide:overflow-y-auto">
+        <VideoList @choose="showPreview" />
+        <main
+            ref="main"
+            class="flex min-w-0 flex-col gap-4 bg-bg-2 p-4 sm:px-6 sm:py-5 wide:flex-1 wide:overflow-y-auto"
+        >
             <p role="status" class="sr-only">{{ state }}</p>
             <UnreadablePanel v-if="current?.error" :video="current" :error="current.error" />
             <template v-else-if="current">

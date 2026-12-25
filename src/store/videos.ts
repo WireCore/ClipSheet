@@ -92,9 +92,9 @@ const progress = computed(() => {
     return (100 * keys.filter((key, i) => frames.value[i]?.key === key).length) / keys.length;
 });
 
-/** The add-on for formats that the browser cannot read is being fetched */
+/** The add-on for formats that the browser cannot read is being fetched for the chosen video */
 const moduleLoading = ref(false);
-engine.onModule((state) => (moduleLoading.value = state === 'loading'));
+engine.onModule((state) => (moduleLoading.value = state === 'loading' && busyWith === current.value));
 
 function setFrame(index: number, frame: PreviewFrame) {
     const next = [...frames.value];
@@ -121,7 +121,8 @@ async function work() {
     running?.abort();
     const own = (running = new AbortController());
     try {
-        for (let step; (step = nextStep(own.signal)); own.signal.throwIfAborted()) await step;
+        for (let step; (step = nextStep(own.signal)); own.signal.throwIfAborted())
+            await step.finally(() => (moduleLoading.value = false));
         running = busyWith = null;
     } catch (error) {
         if (!own.signal.aborted) throw error;
@@ -152,8 +153,6 @@ async function probe(video: Video, signal: AbortSignal) {
         video.info = await engine.probe(video.file, signal);
     } catch (error) {
         fail(video, error, signal);
-    } finally {
-        moduleLoading.value = false;
     }
 }
 
@@ -236,6 +235,7 @@ watch(
 );
 
 function add(picked: Picked[]) {
+    let again = false;
     const known = new Map(list.value.map((video) => [fileKey(video), video]));
     for (const { file, path, folder } of picked) {
         const key = fileKey({ file, path, folder });
@@ -255,17 +255,21 @@ function add(picked: Picked[]) {
         else {
             // Only a video from a folder can be saved beside
             video.folder ??= folder;
-            if (video.error) Object.assign(video, { file, info: null, error: null });
+            if (video.error) {
+                Object.assign(video, { file, info: null, error: null });
+                again ||= video === current.value;
+            }
         }
     }
     list.value = [...known.values()].sort(byPath);
     current.value ??= list.value[0] ?? null;
-    if (!running) void work();
+    if (!running || again) void work();
 }
 
 function remove(ids: number[]) {
     const gone = new Set(ids);
     list.value = list.value.filter((video) => !gone.has(video.id));
+    if (!list.value.length) query.value = '';
     selected.value = new Set([...selected.value].filter((id) => !gone.has(id)));
     if (current.value && gone.has(current.value.id)) current.value = list.value[0] ?? null;
     else if (busyWith && gone.has(busyWith.id)) void work();

@@ -139,6 +139,45 @@ test('swaps one frame of one video, also with the keyboard', async ({ page }) =>
     expect(await cells(page)).toEqual(before);
 });
 
+test('the frames are one tab stop with arrow keys', async ({ page }) => {
+    await open(page, 'vp9.webm');
+    await ready(page);
+    const group = page.getByRole('toolbar', { name: 'Bilder, mit den Pfeiltasten wechseln' });
+    const stop = group.locator('button[tabindex="0"]');
+    const frame = (number: number) => group.getByRole('button', { name: `Bild ${number} von ` });
+    await expect(stop).toHaveCount(1);
+    await frame(1).focus();
+    for (const [key, number] of [
+        ['ArrowLeft', 1],
+        ['ArrowUp', 1],
+        ['ArrowRight', 2],
+        ['ArrowDown', 6],
+        ['ArrowLeft', 5],
+        ['ArrowLeft', 4],
+        ['End', 20],
+        ['ArrowRight', 20],
+        ['ArrowDown', 20],
+        ['ArrowUp', 16],
+        ['Home', 1],
+        ['ArrowDown', 5],
+    ] as const) {
+        await page.keyboard.press(key);
+        await expect(frame(number)).toBeFocused();
+        await expect(stop).toHaveCount(1);
+    }
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '10 Sekunden zurück' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(frame(5)).toBeFocused();
+
+    // A click makes a frame the tab stop, a smaller grid the last one that is left
+    await frame(19).click();
+    await expect(stop).toHaveAccessibleName(/^Bild 19 /);
+    await page.getByRole('button', { name: 'Zeilen verringern' }).click();
+    await expect(stop).toHaveAccessibleName(/^Bild 16 von 16/);
+});
+
 test('shows the time that was really used instead of a black frame', async ({ page }) => {
     await open(page, 'black-start.webm');
     await ready(page);
@@ -210,6 +249,16 @@ test('searches, selects and removes videos', async ({ page }) => {
     await list.getByRole('button', { name: 'Aus der Liste entfernen' }).click();
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list.getByRole('checkbox', { name: 'Alle auswählen' })).toBeFocused();
+
+    // The same while a search leaves nothing to show
+    await page.getByRole('button', { name: 'Videos hinzufügen' }).click();
+    await choose(page, page.getByRole('menuitem', { name: 'Videos auswählen' }), fixture('vp9.webm'));
+    await search.fill('VP9');
+    await tick('Alle auswählen');
+    await list.getByRole('button', { name: 'Aus der Liste entfernen' }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(0);
+    await expect(search).toBeFocused();
+    await search.fill('');
 
     await tick('Auswählen: short.webm');
     await list.getByRole('button', { name: 'Aus der Liste entfernen' }).click();
@@ -313,6 +362,20 @@ test('takes dropped videos everywhere and refuses other files', async ({ page })
     await expect(video(page, 'b.mp4')).toBeVisible();
 });
 
+test('leaves dragged text to the browser', async ({ page }) => {
+    const prevented = await page.evaluate(() =>
+        ['dragover', 'drop'].map((type) => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.setData('text/plain', 'Urlaub');
+            const event = new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true });
+            document.querySelector('main')!.dispatchEvent(event);
+            return event.defaultPrevented;
+        })
+    );
+    expect(prevented).toEqual([false, false]);
+    await expect(page.getByText('Darin sind keine Videos')).toBeHidden();
+});
+
 test('changes language and mode', async ({ page }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.getByRole('button', { name: 'Sprache' }).click();
@@ -344,6 +407,25 @@ test('has no sideways scrolling in a narrow window', async ({ page }) => {
     expect(main).toBeLessThan(aside);
     expect(aside).toBeLessThan(nav);
 });
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const)
+    test(`shows the preview after a choice in a narrow window, motion: ${reducedMotion}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, 'vp9.webm', 'mpeg4.avi', 'broken.mp4');
+        for (const [name, title] of [
+            ['vp9.webm', 'Vorschau'],
+            ['mpeg4.avi', 'Vorschau'],
+            ['broken.mp4', 'Dieses Video ist beschädigt'],
+        ] as const) {
+            await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+            await video(page, name).focus();
+            await page.keyboard.press('Enter');
+            await expect(page.getByRole('heading', { level: 1, name: title })).toBeInViewport();
+            await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(100);
+            await expect(video(page, name)).toBeFocused();
+        }
+    });
 
 test('position picker works with the keyboard', async ({ page }) => {
     await page.goto('./tests/e2e/pages/nine.html');
