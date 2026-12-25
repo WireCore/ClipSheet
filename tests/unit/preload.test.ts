@@ -19,8 +19,11 @@ beforeEach(() => {
     page = new EventTarget();
     vi.stubGlobal('window', page);
     vi.stubGlobal('navigator', { onLine: true });
-    vi.doMock('../../src/core/kept', () => ({ keep: (url: string) => file(url === 'worker' ? url : 'notices')() }));
+    vi.doMock('../../src/core/kept', () => ({
+        keep: (url: string) => file(/worker|encoder/.test(url) ? url : 'notices')(),
+    }));
     vi.doMock('../../src/engine/client', () => ({ workerFile: () => 'worker' }));
+    vi.doMock('../../src/draw/encoder', () => ({ encoderFile: () => 'encoder' }));
     vi.doMock('../../src/draw/fonts', () => ({ fontFiles: () => [file('font')] }));
     vi.doMock('../../src/i18n', () => ({ languageFiles: [file('de'), file('fr')] }));
     vi.doMock('../../src/store/save', () => ({ busy: app.busy }));
@@ -31,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 const start = async () => (await import('../../src/preload')).startPreload();
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const online = () => page.dispatchEvent(new Event('online'));
-const ALL = ['worker', 'font', 'de', 'fr', 'notices'];
+const ALL = ['worker', 'encoder', 'font', 'de', 'fr', 'notices'];
 
 test('loads one file after the other', async () => {
     let release!: () => void;
@@ -40,7 +43,7 @@ test('loads one file after the other', async () => {
     }));
     await start();
     await settle();
-    expect(asked).toEqual(['worker', 'font']);
+    expect(asked).toEqual(['worker', 'encoder', 'font']);
     release();
     await settle();
     expect(asked).toEqual(ALL);

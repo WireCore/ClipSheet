@@ -218,6 +218,21 @@ test('saves both formats without metadata', async ({ page }) => {
     expect(png).toMatchObject({ type: 'image/png', clean: true, width: 400, height: 300 });
 });
 
+test('the worker makes the same files as the page', async ({ page }) => {
+    for (const [format, quality] of [
+        ['jpg', 30],
+        ['jpg', 92],
+        ['png', 100],
+    ] as const)
+        expect(await page.evaluate(([f, q]) => window.drawing.encodeBoth(f, q), [format, quality] as const)).toEqual({
+            inPage: false,
+            type: format === 'jpg' ? 'image/jpeg' : 'image/png',
+            clean: true,
+            sameBytes: true,
+            samePixels: true,
+        });
+});
+
 test('a canvas that cannot be saved is an error', async ({ page }) => {
     expect(await page.evaluate(() => window.drawing.encodeSize(0, 0))).toBe('rejected');
     expect(await page.evaluate(() => window.drawing.encodeSize(70_000, 70_000))).toBe('rejected');

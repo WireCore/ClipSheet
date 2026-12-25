@@ -236,6 +236,8 @@ test('is locked with a reason, and not offered for PNG', async ({ page }) => {
 
     await ready(page);
     await page.evaluate(() => {
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const encode = OffscreenCanvas.prototype.convertToBlob;
         OffscreenCanvas.prototype.convertToBlob = async function (options) {
             await new Promise((resolve) => setTimeout(resolve, 1500));

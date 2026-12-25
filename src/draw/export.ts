@@ -6,6 +6,7 @@ import type { Lang } from '../i18n';
 import type { Video } from '../store/videos';
 import { sheetContent } from './content';
 import { encode } from './encode';
+import { encodeAway, startEncoder } from './encoder';
 import { requireFonts } from './fonts';
 import { drawBase, drawFrame, drawTop, measureHeader, type Assets } from './sheet';
 
@@ -60,11 +61,16 @@ export async function drawSheet(
     }
 }
 
-/** The file of a drawn sheet */
-export async function encodeSheet(canvas: OffscreenCanvas, format: Settings['format'], quality: number): Promise<Blob> {
+/** The file of a drawn sheet. With `encodeAway`, the canvas is empty afterwards. */
+export async function encodeSheet(
+    canvas: OffscreenCanvas,
+    format: Settings['format'],
+    quality: number,
+    by = encode
+): Promise<Blob> {
     // Older browsers do not have it
     if (canvas.getContext('2d')!.isContextLost?.()) throw new Error('canvas lost');
-    return encode(canvas, format, quality);
+    return by(canvas, format, quality);
 }
 
 /**
@@ -81,18 +87,19 @@ export async function exportSheet(
     onSingle: (index: number, blob: Blob) => Promise<unknown>,
     signal: AbortSignal
 ): Promise<Blob> {
+    startEncoder();
     const single = new OffscreenCanvas(1, 1);
     const encodeSingle = async (index: number, bitmap: ImageBitmap) => {
         single.width = bitmap.width;
         single.height = bitmap.height;
         single.getContext('2d')!.drawImage(bitmap, 0, 0);
         bitmap.close();
-        await onSingle(index, await encode(single, s.format, s.quality));
+        await onSingle(index, await encodeAway(single, s.format, s.quality));
     };
     let canvas: OffscreenCanvas | null = null;
     try {
         ({ canvas } = await drawSheet(engine, v, s, a, locale, onFrame, signal, s.singles ? encodeSingle : undefined));
-        return await encodeSheet(canvas, s.format, s.quality);
+        return await encodeSheet(canvas, s.format, s.quality, encodeAway);
     } finally {
         // They would otherwise stay until the next garbage collection
         single.width = single.height = 0;

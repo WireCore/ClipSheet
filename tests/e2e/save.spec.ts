@@ -149,9 +149,20 @@ test('saves every frame as its own file, also as downloads', async ({ page }) =>
     await page.getByText('Einzelbilder speichern', { exact: true }).click();
     const downloads: { name: string; path: Promise<string> }[] = [];
     page.on('download', (file) => downloads.push({ name: file.suggestedFilename(), path: file.path() }));
+    const inPage = await page.evaluateHandle(() => {
+        const encode = OffscreenCanvas.prototype.convertToBlob;
+        const count = { value: 0 };
+        OffscreenCanvas.prototype.convertToBlob = function (options) {
+            count.value++;
+            return encode.call(this, options);
+        };
+        return count;
+    });
     await saveButton(page).click();
     await expect(alert(page, '21 Dateien als Download gespeichert: vp9_4x5.jpg')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => downloads.length).toBe(21);
+    // Only while the worker starts: in a hidden tab each takes a second
+    expect(await inPage.evaluate(({ value }) => value)).toBeLessThan(10);
     const numbers = Array.from({ length: 20 }, (_, i) => `vp9_4x5_${String(i + 1).padStart(2, '0')}.jpg`);
     expect(downloads.map(({ name }) => name)).toEqual([...numbers, 'vp9_4x5.jpg']);
     for (const { path } of downloads) {
@@ -243,6 +254,8 @@ test('cancels, and leaves the finished files', async ({ page }) => {
     await page.getByText('Einzelbilder speichern', { exact: true }).click();
     // Slow enough to be seen
     await page.evaluate(() => {
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const encode = OffscreenCanvas.prototype.convertToBlob;
         OffscreenCanvas.prototype.convertToBlob = async function (options) {
             await new Promise((resolve) => setTimeout(resolve, 200));
@@ -270,7 +283,11 @@ test('says when the image cannot be created', async ({ page }) => {
     await onlyDownloads(page);
     await open(page, 'vp9.webm');
     await page.evaluate(() => {
+        // In the page, and on the way to the worker
         OffscreenCanvas.prototype.convertToBlob = () => Promise.reject(new DOMException('', 'EncodingError'));
+        OffscreenCanvas.prototype.transferToImageBitmap = () => {
+            throw new DOMException('', 'InvalidStateError');
+        };
     });
     await saveButton(page).click();
     await expect(page.getByRole('alert')).toContainText('Das Bild konnte nicht erstellt werden');

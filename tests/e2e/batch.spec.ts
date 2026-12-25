@@ -42,6 +42,8 @@ const files = (page: Page, folder: string) =>
 /** Every image takes this long to encode. Chromium may need up to a second for a real one, so they are all the same. */
 const slow = (page: Page, time: number) =>
     page.evaluate(async (delay) => {
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const canvas = new OffscreenCanvas(1, 1);
         canvas.getContext('2d');
         const blob = await canvas.convertToBlob({ type: 'image/jpeg' });

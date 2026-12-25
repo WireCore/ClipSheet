@@ -1,4 +1,4 @@
-import { kept } from '../core/kept';
+import { startKept } from '../core/kept';
 import { abortable } from './abortable';
 import workerUrl from './engine.worker.ts?worker&url';
 import wasmUrl from './ffmpeg-core/ffmpeg-core.wasm?url';
@@ -26,17 +26,8 @@ export const workerFile = () => new URL(workerUrl, import.meta.url).href;
 /** The compiled FFmpeg core, once a worker has loaded it, so that the ones after it need no connection */
 let wasm: WebAssembly.Module | null = null;
 
-/**
- * A worker with a normal URL would ignore the Content-Security-Policy of the page's <meta> tag; one with a blob: URL
- * inherits it.
- */
 export function startWorker(): Worker {
-    const code = kept(workerFile()) ?? `import ${JSON.stringify(workerFile())}`;
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    const worker = new Worker(url, { type: 'module' });
-    // It has been loaded once the worker says something or failed
-    for (const event of ['message', 'error'])
-        worker.addEventListener(event, () => URL.revokeObjectURL(url), { once: true });
+    const worker = startKept(workerFile());
     worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
         if (data.type === 'wasm') wasm = data.wasm;
     });

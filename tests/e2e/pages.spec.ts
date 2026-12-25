@@ -90,6 +90,8 @@ test('back and forward of the browser work, an unknown address is the app', asyn
 test('a run goes on while a page is open', async ({ page }) => {
     await page.evaluate(() => {
         delete window.showDirectoryPicker;
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const real = OffscreenCanvas.prototype.convertToBlob;
         OffscreenCanvas.prototype.convertToBlob = async function (options) {
             await new Promise((resolve) => ((window as unknown as { go: unknown }).go = resolve));

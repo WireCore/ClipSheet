@@ -25,7 +25,7 @@ const LANGUAGES = {
 const FONTS = ['Schibsted Grotesk', 'Noto Sans', 'Oswald', 'Source Serif', 'JetBrains Mono'];
 /** Parts of the app that are not in its first files */
 const LATER =
-    /\.(woff2|wasm|md)$|\/(engine\.worker|wirelayer-[\w-]+|de|ru|fr|es|it|ar|pt-BR|tr|pl|zh-CN)-[\w-]{8}\.js$/;
+    /\.(woff2|wasm|md)$|\/((engine|encode)\.worker|wirelayer-[\w-]+|de|ru|fr|es|it|ar|pt-BR|tr|pl|zh-CN)-[\w-]{8}\.js$/;
 
 const test = base.extend({
     page: async ({ page }, use) => {
@@ -151,7 +151,9 @@ test('everything works offline after loading', async ({ page, context }) => {
     await context.setOffline(true);
     asked.length = 0;
     // The engine replaces its worker after a crash, and when cancelling takes too long
-    const worker = page.workers().at(-1)!;
+    // The other one encodes the images
+    expect(page.workers()).toHaveLength(2);
+    const worker = page.workers()[0]!;
     const closed = worker.waitForEvent('close');
     await worker.evaluate(() => void setTimeout(() => Promise.reject(new Error('boom')).catch(reportError)));
     await closed;

@@ -122,6 +122,8 @@ const fakeFolder = (page: Page, name: string) =>
 /** Chromium may need up to a second to encode an image */
 const quick = (page: Page) =>
     page.evaluate(async () => {
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const canvas = new OffscreenCanvas(1, 1);
         canvas.getContext('2d');
         const blob = await canvas.convertToBlob({ type: 'image/jpeg' });

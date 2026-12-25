@@ -41,6 +41,8 @@ const fakeFolder = (page: Page) =>
 /** Every image waits for the event `release` before it is encoded */
 const hold = (page: Page) =>
     page.evaluate(() => {
+        // Without it the page encodes itself, not a worker
+        Reflect.deleteProperty(OffscreenCanvas.prototype, 'transferToImageBitmap');
         const real = OffscreenCanvas.prototype.convertToBlob;
         OffscreenCanvas.prototype.convertToBlob = async function (options) {
             await new Promise((resolve) => window.addEventListener('release', resolve, { once: true }));

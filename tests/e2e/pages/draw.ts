@@ -2,6 +2,7 @@ import { layout } from '../../../src/core/layout';
 import { DEFAULTS, type Settings } from '../../../src/core/settings';
 import { strip } from '../../../src/core/strip';
 import { encode } from '../../../src/draw/encode';
+import { encodeAway } from '../../../src/draw/encoder';
 import { loadFonts } from '../../../src/draw/fonts';
 import { drawBase, drawFrame, drawTop, measureHeader, type SheetContent } from '../../../src/draw/sheet';
 
@@ -127,6 +128,49 @@ const api = {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const { width, height } = await createImageBitmap(blob);
         return { type: blob.type, size: blob.size, clean: strip(bytes).length === bytes.length, width, height };
+    },
+    /** Encodes the same picture in the page and in the worker, and compares the files and their pixels */
+    async encodeBoth(format: 'jpg' | 'png', quality: number) {
+        const paint = () => {
+            const canvas = new OffscreenCanvas(301, 203);
+            const ctx = canvas.getContext('2d')!;
+            const colors = ctx.createLinearGradient(0, 0, 301, 203);
+            colors.addColorStop(0, 'rgba(255, 0, 40, 0.1)');
+            colors.addColorStop(0.5, 'rgba(20, 200, 90, 0.6)');
+            colors.addColorStop(1, 'rgb(10, 30, 255)');
+            ctx.fillStyle = colors;
+            ctx.fillRect(0, 20, 301, 203);
+            return canvas;
+        };
+        const pixels = async (blob: Blob) => {
+            const image = await createImageBitmap(blob);
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+            ctx.drawImage(image, 0, 0);
+            return [image.width, image.height, ...ctx.getImageData(0, 0, image.width, image.height).data].join();
+        };
+        const here = await encode(paint(), format, quality);
+        // The page encodes itself until the worker is ready
+        const { convertToBlob } = OffscreenCanvas.prototype;
+        let inPage = true;
+        OffscreenCanvas.prototype.convertToBlob = function (options) {
+            inPage = true;
+            return convertToBlob.call(this, options);
+        };
+        let away = here;
+        for (const end = performance.now() + 10_000; inPage && performance.now() < end;) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            inPage = false;
+            away = await encodeAway(paint(), format, quality);
+        }
+        OffscreenCanvas.prototype.convertToBlob = convertToBlob;
+        const [a, b] = await Promise.all([here, away].map(async (blob) => new Uint8Array(await blob.arrayBuffer())));
+        return {
+            inPage,
+            type: away.type,
+            clean: strip(b!).length === b!.length,
+            sameBytes: a!.join() === b!.join(),
+            samePixels: (await pixels(here)) === (await pixels(away)),
+        };
     },
     async encodeSize(width: number, height: number) {
         const canvas = new OffscreenCanvas(width, height);
