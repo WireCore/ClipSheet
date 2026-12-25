@@ -212,8 +212,112 @@ describe('info', () => {
     });
 });
 
+/** The header of an AVI with a single video track */
+const aviHeader = (codec: string, ...extradata: Uint8Array[]) =>
+    list(
+        'hdrl',
+        chunk('avih', u32(40000, 0, 0, 0, 0, 0, 1, 0, 320, 180, 0, 0, 0, 0)),
+        list(
+            'strl',
+            chunk('strh', Buffer.from('vids' + codec), u32(0, 0, 0, 1, 25, 0, 0, 0, 0xffffffff, 0, 0, 0)),
+            chunk(
+                'strf',
+                u32(40 + Buffer.concat(extradata).length, 320, 180, 0x180001),
+                Buffer.from(codec),
+                u32(172800, 0, 0, 0, 0),
+                ...extradata
+            )
+        )
+    );
+
+/** The frames of h264.mp4, padded so that the size of the read buffer does not matter, and the parts around them */
+function paddedH264() {
+    const data = Buffer.from(fixture('h264.mp4'));
+    // A NAL unit of filler data
+    const filler = Buffer.alloc(6004, 0xff);
+    filler.writeUInt32BE(6000);
+    filler[4] = 12;
+    filler[6003] = 0x80;
+    const table = (name: string) => data.indexOf(name) + 12;
+    const [sizes, chunks, runs] = [table('stsz') + 4, table('stco'), table('stsc')];
+    const samples: Buffer[] = [];
+    const chunkStarts: number[] = [];
+    for (let i = 0; i < data.readUInt32BE(chunks - 4); i++) {
+        let count = 0;
+        for (let run = 0; run < data.readUInt32BE(runs - 4); run++)
+            if (data.readUInt32BE(runs + run * 12) <= i + 1) count = data.readUInt32BE(runs + run * 12 + 4);
+        chunkStarts.push(samples.length);
+        for (let at = data.readUInt32BE(chunks + i * 4); count > 0; count--) {
+            const size = data.readUInt32BE(sizes + samples.length * 4);
+            samples.push(Buffer.concat([data.subarray(at, at + size), filler]));
+            at += size;
+        }
+    }
+    const avcC = data.indexOf('avcC');
+    const config = data.subarray(avcC + 4, avcC - 4 + data.readUInt32BE(avcC - 4));
+
+    // The same MP4 with the padded frames
+    const moov = Buffer.from(data.subarray(data.indexOf('moov') - 4));
+    const shift = data.length - moov.length;
+    const ftyp = data.subarray(0, data.readUInt32BE(0));
+    const media = Buffer.concat(samples);
+    const mdat = Buffer.alloc(8, 'mdatmdat');
+    mdat.writeUInt32BE(8 + media.length);
+    samples.forEach((sample, i) => moov.writeUInt32BE(sample.length, sizes - shift + i * 4));
+    chunkStarts.forEach((first, i) => {
+        const before = Buffer.concat(samples.slice(0, first)).length;
+        moov.writeUInt32BE(ftyp.length + 8 + before, chunks - shift + i * 4);
+    });
+    return { samples, config, mp4: new Uint8Array(Buffer.concat([ftyp, mdat, media, moov])) };
+}
+
+/** h264.ts over and over, with timestamps that go on and ten empty packets after each one */
+function longTs(repetitions: number) {
+    const data = Buffer.from(fixture('h264.ts'));
+    const counters: Record<number, number> = {};
+    const shift = (file: Buffer, at: number, seconds: number) => {
+        const bits =
+            ((file[at]! >> 1) & 7) * 2 ** 30 +
+            (file.readUInt16BE(at + 1) >> 1) * 2 ** 15 +
+            (file.readUInt16BE(at + 3) >> 1) +
+            seconds * 90_000;
+        file[at] = (file[at]! & 0xf1) | (Math.floor(bits / 2 ** 30) << 1);
+        file.writeUInt16BE((Math.floor(bits / 2 ** 15) % 2 ** 15) * 2 + 1, at + 1);
+        file.writeUInt16BE((bits % 2 ** 15) * 2 + 1, at + 3);
+    };
+    const parts = Array.from({ length: repetitions }, (_, i) => {
+        const part = Buffer.from(data);
+        for (let at = 0; at < part.length; at += 188) {
+            const [pid, flags] = [part.readUInt16BE(at + 1) & 0x1fff, part[at + 3]! >> 4];
+            let body = at + 4;
+            if (flags & 1) {
+                counters[pid] = ((counters[pid] ?? -1) + 1) % 16;
+                part[at + 3] = (part[at + 3]! & 0xf0) | counters[pid];
+            }
+            if (flags & 2) {
+                // The clock: its upper 32 of 33 bits
+                if (part[body]! > 0 && part[body + 1]! & 0x10)
+                    part.writeUInt32BE(part.readUInt32BE(body + 2) + i * 10 * 45_000, body + 2);
+                body += 1 + part[body]!;
+            }
+            const isStart = flags & 1 && part[at + 1]! & 0x40 && part.readUIntBE(body, 3) === 1;
+            if (!isStart) continue;
+            if (part[body + 7]! & 0x80) shift(part, body + 9, i * 10);
+            if (part[body + 7]! & 0x40) shift(part, body + 14, i * 10);
+        }
+        return part;
+    });
+    const empty = Buffer.alloc(188, 0xff);
+    empty.set([0x47, 0x1f, 0xff, 0x10]);
+    const padding = Buffer.concat(Array.from({ length: 10 }, () => empty));
+    const packets = parts.flatMap((part) =>
+        Array.from({ length: part.length / 188 }, (_, i) => [part.subarray(i * 188, (i + 1) * 188), padding])
+    );
+    return new Uint8Array(Buffer.concat(packets.flat()));
+}
+
 /** An AVI of 80 s without any index and without stated lengths, like a recording that was cut off */
-function unindexed(codec: 'mpeg4' | 'flv1') {
+function unindexed(codec: 'mpeg4' | 'flv1' | 'h264') {
     const chunks: Buffer[] = [];
     let header: Buffer;
     if (codec === 'mpeg4') {
@@ -230,17 +334,13 @@ function unindexed(codec: 'mpeg4' | 'flv1') {
             chunks.push(chunk(data.toString('latin1', at, at + 4), content, new Uint8Array(padding)));
             at += 8 + content.length;
         }
+    } else if (codec === 'h264') {
+        const { samples, config } = paddedH264();
+        header = aviHeader('H264', config);
+        for (const sample of samples) chunks.push(chunk('00dc', sample, new Uint8Array(sample.length % 2)));
     } else {
         const data = Buffer.from(fixture('flv1.flv'));
-        header = list(
-            'hdrl',
-            chunk('avih', u32(40000, 0, 0, 0, 0, 0, 1, 0, 320, 180, 0, 0, 0, 0)),
-            list(
-                'strl',
-                chunk('strh', Buffer.from('vidsFLV1'), u32(0, 0, 0, 1, 25, 0, 0, 0, 0xffffffff, 0, 0, 0)),
-                chunk('strf', u32(40, 320, 180, 0x180001), Buffer.from('FLV1'), u32(172800, 0, 0, 0, 0))
-            )
-        );
+        header = aviHeader('FLV1');
         for (let at = 13; at + 11 <= data.length;) {
             const size = data.readUIntBE(at + 1, 3);
             const content = data.subarray(at + 12, at + 11 + size);
@@ -255,18 +355,19 @@ function unindexed(codec: 'mpeg4' | 'flv1') {
 }
 
 describe('order of the frames', () => {
-    test.each(['mpeg4', 'flv1'] as const)('%s without index is read once for ascending times', (codec) => {
+    test.each(['mpeg4', 'flv1', 'h264'] as const)('%s without index is read once for ascending times', (codec) => {
         const { file, loop } = unindexed(codec);
         const video = open(file);
         const bytes = countBytes(readSource);
         const times = Array.from({ length: 10 }, (_, i) => i * 8 + 0.5);
         const check = (t: number) => expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % loop));
         times.forEach(check);
-        expect(bytes()).toBeLessThan(file.length * 1.5);
+        // The keyframes of h264.mp4 are 10 s apart, and the search for them goes back in steps
+        expect(bytes()).toBeLessThan(file.length * (codec === 'h264' ? 3 : 1.5));
         times.reverse().forEach(check);
     });
 
-    test.each(['mpeg4', 'flv1'] as const)('%s without index gives the same frames in small steps', (codec) => {
+    test.each(['mpeg4', 'flv1', 'h264'] as const)('%s without index gives the same frames in small steps', (codec) => {
         const { file } = unindexed(codec);
         // Closer than the keyframes, and behind the part that is read while opening
         const times = Array.from({ length: 30 }, (_, i) => 60 + i * 0.2);
@@ -307,15 +408,46 @@ describe('order of the frames', () => {
     });
 
     test('decodes on where a seek would not get closer', () => {
-        // 10 s with a single keyframe: h264.mp4
-        const video = open('h264.mp4');
-        const times = Array.from({ length: 240 }, (_, i) => i / 25);
-        const started = performance.now();
-        for (const t of times) video.frame(t, 16, 9);
-        const once = performance.now() - started;
-        const again = performance.now();
-        for (const t of [...times].reverse().slice(0, 60)) video.frame(t, 16, 9);
-        expect(once).toBeLessThan(performance.now() - again);
+        // 10 s with a single keyframe, in steps longer than those that are always decoded
+        const { mp4 } = paddedH264();
+        const video = open(mp4);
+        const bytes = countBytes(readSource);
+        for (const t of [0.5, 2.8, 5.1, 7.4, 9.7])
+            expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t));
+        expect(bytes()).toBeLessThan(mp4.length * 1.5);
+    });
+
+    test('without index and with a single keyframe, the file is read twice at most', () => {
+        // Once to find the keyframes, once to decode. Which frames there are does not matter here.
+        const { file } = unindexed('mpeg4');
+        const data = Buffer.from(file);
+        let keyframes = 0;
+        for (let at = 0; (at = data.indexOf(Buffer.from([0, 0, 1, 0xb6]), at)) >= 0; at += 5)
+            // Turns all I frames but the first into P frames
+            if (!(data[at + 4]! & 0xc0) && keyframes++) data[at + 4]! |= 0x40;
+        expect(keyframes).toBeGreaterThan(100);
+        const video = open(file);
+        const bytes = countBytes(readSource);
+        for (let t = 0.5; t < 80; t += 8) video.frame(t, 320, 180);
+        expect(bytes()).toBeLessThan(file.length * 2.2);
+    });
+
+    test('a long MPEG-TS is not decoded from one frame to the next', () => {
+        // FFmpeg only knows the places in it that a search has visited, which says nothing about those in between
+        const file = longTs(60);
+        const times = Array.from({ length: 10 }, (_, i) => i * 61 + 0.5);
+        const bytes = countBytes(readSource);
+        let alone = 0;
+        for (const t of times) {
+            const video = open(file);
+            const before = bytes();
+            expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % 10));
+            alone += bytes() - before;
+        }
+        const video = open(file);
+        const before = bytes();
+        for (const t of times) expect(second(video.frame(t, 320, 180), 320, 180)).toBe(Math.floor(t % 10));
+        expect(bytes() - before).toBeLessThan(alone * 1.1);
     });
 });
 

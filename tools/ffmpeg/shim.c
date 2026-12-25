@@ -45,6 +45,11 @@
 #define MAX_GAP (160 * 1024 * 1024)
 /* Seconds past the target after which the search for a frame ends */
 #define SEARCH_AHEAD 30
+/*
+ * Seconds up to which decoding on is taken to be no slower than a seek, whatever the index says: a seek has to decode
+ * from a keyframe, too, and those are usually 1 to 10 s apart
+ */
+#define SHORT_STEP 2
 
 static struct {
     int64_t size, position;
@@ -55,7 +60,7 @@ static struct {
     AVStream *stream;
     AVStream *audio; /* only for its codec name */
     AVCodecContext *decoder;
-    int draining, is_avi;
+    int draining, is_avi, is_mov;
     AVPacket *packet;
     AVFrame *frame; /* the best frame so far */
     AVFrame *next;  /* the frame just decoded */
@@ -65,6 +70,7 @@ static struct {
     int64_t start; /* timestamp of the first frame, in stream time base */
     double duration;
     int64_t indexed;  /* AVI: last timestamp in the index of the file itself, see scan */
+    int entries;      /* number of index entries after opening */
     int resumable;    /* cs.frame is the last frame that the decoder gave, and nothing was lost since */
     int64_t shown;    /* if so, its timestamp */
     int64_t sent;     /* and the dts of the last packet sent */
@@ -198,6 +204,7 @@ static int open_video(void)
     if ((ret = av_probe_input_buffer2(cs.io, &input, NULL, NULL, 0, 0)) < 0)
         return ret == AVERROR(ENOMEM) ? ret : AVERROR_DEMUXER_NOT_FOUND;
     cs.is_avi = !strcmp(input->name, "avi");
+    cs.is_mov = !strncmp(input->name, "mov,", 4);
     cs.format->pb = cs.io;
     if ((ret = avformat_open_input(&cs.format, NULL, input, NULL)) < 0)
         return ret;
@@ -250,6 +257,7 @@ static int open_video(void)
     else if (cs.format->start_time != AV_NOPTS_VALUE)
         cs.start = av_rescale_q(cs.format->start_time, AV_TIME_BASE_Q, cs.stream->time_base);
     cs.duration = find_duration();
+    cs.entries = avformat_index_get_entries_count(cs.stream);
     return 0;
 }
 
@@ -346,9 +354,9 @@ static int next_frame(int64_t limit)
 
         /* Bad packets and read errors are skipped */
         ret = av_read_frame(cs.format, cs.packet);
-        if (cs.read_failed) {
+        if (cs.read_failed || ret == AVERROR(ENOMEM)) {
             av_packet_unref(cs.packet);
-            return AVERROR(EIO);
+            return cs.read_failed ? AVERROR(EIO) : ret;
         }
         if (ret == AVERROR_EOF) {
             avcodec_send_packet(cs.decoder, NULL);
@@ -381,6 +389,7 @@ static int scan(int64_t target)
 {
     int count = avformat_index_get_entries_count(cs.stream);
     const AVIndexEntry *last = count > 0 ? avformat_index_get_entry(cs.stream, count - 1) : NULL;
+    int ret;
 
     if (cs.duration > 0)
         target = FFMIN(target, to_ticks(cs.duration) - 1);
@@ -389,7 +398,7 @@ static int scan(int64_t target)
     cs.budget = MAX_GAP;
     if (av_seek_frame(cs.format, cs.stream->index, last->timestamp, AVSEEK_FLAG_ANY) < 0)
         return 1;
-    while (av_read_frame(cs.format, cs.packet) >= 0) {
+    while ((ret = av_read_frame(cs.format, cs.packet)) >= 0) {
         int is_video = cs.packet->stream_index == cs.stream->index;
         int64_t dts = cs.packet->dts;
         av_packet_unref(cs.packet);
@@ -398,19 +407,28 @@ static int scan(int64_t target)
         if (is_video)
             cs.budget = MAX_GAP;
     }
+    if (ret == AVERROR(ENOMEM))
+        frame_error = ret;
     return 1;
 }
 
-/* Whether decoding on from the last frame gets to `target` at least as fast as a seek, which needs a keyframe */
+/* Whether decoding on from the last frame gets to `target` about as fast as a seek, which needs a keyframe */
 static int can_resume(int64_t target)
 {
     int count = avformat_index_get_entries_count(cs.stream);
     int key = av_index_search_timestamp(cs.stream, target, AVSEEK_FLAG_BACKWARD);
+    /*
+     * Only an index without gaps proves that there is no keyframe in between:
+     *   AVI      has an entry for each packet, after `scan` up to the target.
+     *   MP4/MOV  has all entries from the header. With fragments it grows, in any order, and can have gaps.
+     *   Others   e.g. MPEG-TS and ASF only note the places that a search has visited.
+     */
+    int complete = (cs.is_avi || (cs.is_mov && count == cs.entries)) && count > 0 &&
+                   avformat_index_get_entry(cs.stream, count - 1)->timestamp >= target;
 
-    /* Behind the last entry there may be keyframes that are not known yet */
-    return cs.resumable && target > cs.shown && key >= 0 &&
-           avformat_index_get_entry(cs.stream, count - 1)->timestamp >= target &&
-           avformat_index_get_entry(cs.stream, key)->timestamp <= cs.shown;
+    if (!cs.resumable || target <= cs.shown || (!complete && target - cs.shown > to_ticks(SHORT_STEP) - cs.start))
+        return 0;
+    return key < 0 || avformat_index_get_entry(cs.stream, key)->timestamp <= cs.shown;
 }
 
 static int seek(double seconds)
@@ -483,6 +501,7 @@ static uint8_t *to_rgba(int width, int height)
     int full_range, ignored, target_range, brightness, contrast, saturation;
     uint8_t *planes[4] = { NULL };
     int strides[4] = { width * 4 };
+    int ret;
 
     cs.scaler = sws_getCachedContext(cs.scaler, frame->width, frame->height, frame->format, width, height,
                                      AV_PIX_FMT_RGBA, SWS_BICUBIC, NULL, NULL, NULL);
@@ -506,8 +525,10 @@ static uint8_t *to_rgba(int width, int height)
                                  contrast, saturation);
 
     planes[0] = cs.rgba;
-    if (sws_scale(cs.scaler, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, planes,
-                  strides) <= 0)
+    ret = sws_scale(cs.scaler, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, planes, strides);
+    if (ret < 0)
+        frame_error = ret;
+    if (ret <= 0)
         return NULL;
     return cs.rgba;
 }
@@ -532,7 +553,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
     target = to_ticks(seconds);
 
     moved = scan(target);
-    resume = !cs.read_failed && can_resume(target);
+    resume = !cs.read_failed && !frame_error && can_resume(target);
     cs.resumable = 0;
     if (resume) {
         /* A scan leaves the decoder alone: go back to the packet that it needs next */
@@ -566,7 +587,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
     }
 }
 
-/* After cs_frame returned 0: AVERROR(ENOMEM) if memory ran out, e.g. for a huge frame, otherwise 0 */
+/* After cs_frame returned 0: AVERROR(ENOMEM) if memory ran out, e.g. for a huge frame, 0 or another FFmpeg error */
 EMSCRIPTEN_KEEPALIVE int cs_error(void)
 {
     return frame_error;

@@ -3,7 +3,7 @@ export interface FFmpegCore {
     _cs_open(size: number): number;
     _cs_info(): number;
     _cs_frame(seconds: number, width: number, height: number): number;
-    /** After _cs_frame returned 0: -48 if memory ran out, otherwise 0 */
+    /** After _cs_frame returned 0: -48 if memory ran out, 0 or another FFmpeg error otherwise */
     _cs_error(): number;
     _cs_close(): void;
     UTF8ToString(pointer: number): string;
