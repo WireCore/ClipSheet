@@ -46,11 +46,18 @@ async function* withReader<T>(
         });
     signal.throwIfAborted();
 
-    reader = await openFfmpeg(file, signal, onProgress, (state) => post({ type: 'module', state }));
+    const known = reader !== undefined;
+    reader = undefined;
     try {
+        reader = await openFfmpeg(file, signal, onProgress, (state) => post({ type: 'module', state }));
         yield* work(reader);
+    } catch (error) {
+        // The browser knows the codec, e.g. AV1, which the core lacks: then it is the file that is damaged
+        if (known && error instanceof ReadError && error.code === 'unsupported')
+            throw new ReadError('damaged', error.message);
+        throw error;
     } finally {
-        reader.close();
+        reader?.close();
     }
 }
 
@@ -109,21 +116,23 @@ let steps: AsyncGenerator<VideoInfo | Frame> | undefined;
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     if (data.type === 'cancel') {
         controller.abort();
-        await steps?.return(undefined);
+        // A failure to close is no answer; whatever it broke shows with the next request
+        await steps?.return(undefined).catch(() => {});
         return;
     }
+    let previous: typeof steps;
     if (data.type !== 'next') {
-        const previous = steps;
+        previous = steps;
         controller = new AbortController();
         // Generators do nothing before their first next()
         steps =
             data.type === 'probe'
                 ? probe(data.file, controller.signal)
                 : frames(data.file, data.request, controller.signal);
-        // There must never be two open videos
-        await previous?.return(undefined);
     }
     try {
+        // There must never be two open videos
+        await previous?.return(undefined);
         const { value, done } = await steps!.next();
         if (done) post({ type: 'done' });
         else post({ type: 'value', value }, 'bitmap' in value ? [value.bitmap] : []);

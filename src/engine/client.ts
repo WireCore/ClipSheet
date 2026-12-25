@@ -94,7 +94,11 @@ export function startEngine(createWorker: () => Worker, timeout: number): Engine
     function ask(message: ToWorker): Promise<Answer> {
         return new Promise((resolve, reject) => {
             waiting = { resolve, reject };
-            worker ??= launch();
+            try {
+                worker ??= launch();
+            } catch (error) {
+                return dropWorker(new ReadError('crashed', String(error)));
+            }
             worker.postMessage(message);
             restartTimer();
         });

@@ -26,11 +26,34 @@ function read(offset: number, length: number) {
     return new Uint8Array(new FileReaderSync().readAsArrayBuffer(current.slice(offset, offset + length)));
 }
 
-/** Fetches the WASM file with the first video that needs it */
-function loadCore(onModule: (state: 'loading' | 'ready') => void): Promise<FFmpegCore> {
+/** Fetches the core here instead of in its own code, so that a slow download counts as progress */
+async function fetchCore(onProgress: () => void): Promise<FFmpegCore> {
+    const response = await fetch(new URL('./ffmpeg-core/ffmpeg-core.wasm', import.meta.url));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const chunks = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        transform(chunk, controller) {
+            onProgress();
+            controller.enqueue(chunk);
+        },
+    });
+    const wasm = await WebAssembly.compileStreaming(
+        new Response(response.body!.pipeThrough(chunks), { headers: { 'Content-Type': 'application/wasm' } })
+    );
+    return new Promise((resolve, reject) => {
+        createCore({
+            read,
+            instantiateWasm: (imports, receive) => {
+                WebAssembly.instantiate(wasm, imports).then(receive).catch(reject);
+            },
+        }).then(resolve, reject);
+    });
+}
+
+/** Loads the core with the first video that needs it */
+function loadCore(onProgress: () => void, onModule: (state: 'loading' | 'ready') => void): Promise<FFmpegCore> {
     if (!core) {
         onModule('loading');
-        core = createCore({ read }).then(
+        core = fetchCore(onProgress).then(
             (loaded) => {
                 onModule('ready');
                 return loaded;
@@ -51,7 +74,7 @@ export async function openFfmpeg(
     onProgress: () => void,
     onModule: (state: 'loading' | 'ready') => void
 ): Promise<Reader> {
-    const ffmpeg = await abortable(loadCore(onModule), signal);
+    const ffmpeg = await abortable(loadCore(onProgress, onModule), signal);
     current = file;
     onRead = onProgress;
     const result = ffmpeg._cs_open(file.size);
@@ -83,7 +106,7 @@ export async function openFfmpeg(
             for (const time of times) {
                 const pointer = ffmpeg._cs_frame(time, rawWidth, rawHeight);
                 if (ffmpeg.readError) throw new ReadError('gone', String(ffmpeg.readError));
-                if (!pointer) throw new ReadError('damaged', 'no frame');
+                if (!pointer) throw new ReadError(errorCodes[ffmpeg._cs_error()] ?? 'damaged', 'no frame');
                 const memory = ffmpeg.HEAPU8.buffer as ArrayBuffer;
                 const pixels = new Uint8ClampedArray(memory, pointer, rawWidth * rawHeight * 4);
                 rawContext.putImageData(new ImageData(pixels, rawWidth, rawHeight), 0, 0);

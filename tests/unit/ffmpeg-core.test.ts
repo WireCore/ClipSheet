@@ -8,6 +8,7 @@ const DECODER_NOT_FOUND = -1128613112;
 const STREAM_NOT_FOUND = -1381258232;
 const INVALIDDATA = -1094995529;
 const EIO = -29;
+const ENOMEM = -48;
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
 
@@ -52,6 +53,14 @@ function indexOf(data: Uint8Array, bytes: number[]) {
     if (at < 0) throw new Error('pattern not found');
     return at;
 }
+
+// The parts of an AVI file
+const u32 = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer);
+const chunk = (id: string, ...content: Uint8Array[]) => {
+    const body = Buffer.concat(content);
+    return Buffer.concat([Buffer.from(id), u32(body.length), body]);
+};
+const list = (id: string, ...content: Uint8Array[]) => chunk('LIST', Buffer.from(id), ...content);
 
 /** Reads `file` as if `count` zeros followed its first `at` bytes */
 const withZeros = (file: Uint8Array<ArrayBuffer>, at: number, count: number) => (offset: number, length: number) => {
@@ -274,12 +283,6 @@ describe('damaged files', () => {
 
     test('gives up on a video in which nothing decodes', () => {
         const [packets, size] = [10_000, 4000];
-        const u32 = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer);
-        const chunk = (id: string, ...content: Uint8Array[]) => {
-            const body = Buffer.concat(content);
-            return Buffer.concat([Buffer.from(id), u32(body.length), body]);
-        };
-        const list = (id: string, ...content: Uint8Array[]) => chunk('LIST', Buffer.from(id), ...content);
         const garbage = chunk('00dc', new Uint8Array(size).fill(0xff));
         const file = chunk(
             'RIFF',
@@ -322,7 +325,58 @@ describe('damaged files', () => {
         const video = open(file, file.length + zeros);
         const before = bytes();
         expect(second(video.frame(99, 320, 180), 320, 180)).toBe(9);
-        expect(bytes() - before).toBeLessThan(70_000_000);
+        expect(bytes() - before).toBeLessThan(170_000_000);
+    }, 30_000);
+});
+
+describe('large frames', () => {
+    test('running out of memory is told apart from a missing frame', () => {
+        const video = open('h264.mp4');
+        // 1 GB of RGBA, as much as the whole memory may have
+        expect(core._cs_frame(1, 16384, 16384)).toBe(0);
+        expect(core._cs_error()).toBe(ENOMEM);
+        expect(core._cs_frame(1, 0, 0)).toBe(0);
+        expect(core._cs_error()).toBe(0);
+        expect(second(video.frame(2.5, 320, 180), 320, 180)).toBe(2);
+        expect(core._cs_error()).toBe(0);
+    });
+
+    test('an uncompressed 8K frame fits into the read limit', async () => {
+        // An own instance, because the memory never shrinks
+        const big = await createCore({ read: (offset, length) => read(offset, length) });
+        const [width, height] = [7680, 4320];
+        const size = width * height * 4;
+        const head = Buffer.concat([
+            list(
+                'hdrl',
+                chunk('avih', u32(40000, 0, 0, 0, 1, 0, 1, size, width, height, 0, 0, 0, 0)),
+                list(
+                    'strl',
+                    chunk('strh', Buffer.from('vidsDIB '), u32(0, 0, 0, 1, 25, 0, 1, size, 0xffffffff, 0, 0, 0)),
+                    chunk('strf', u32(40, width, height, 0x200001, 0, size, 0, 0, 0, 0))
+                )
+            ),
+            Buffer.from('LIST'),
+            u32(12 + size),
+            Buffer.from('movi00db'),
+            u32(size),
+        ]);
+        const file = new Uint8Array(
+            Buffer.concat([Buffer.from('RIFF'), u32(4 + head.length + size), Buffer.from('AVI '), head])
+        );
+        // A gray picture, as bytes behind the end of `file`. It arrives in pieces: the limit is checked before each one.
+        read = (offset, length) =>
+            offset < file.length
+                ? file.subarray(offset, offset + length)
+                : new Uint8Array(Math.min(length, 2 ** 24)).fill(0x80);
+        expect(big._cs_open(file.length + size)).toBe(0);
+        expect(JSON.parse(big.UTF8ToString(big._cs_info()))).toMatchObject({ width, height, codec: 'rawvideo' });
+        const pointer = big._cs_frame(0, 64, 36);
+        expect(pointer).not.toBe(0);
+        const rgba = big.HEAPU8.slice(pointer, pointer + 64 * 36 * 4);
+        // The part of a cut packet that is missing would be black
+        expect(rgba.every((value, i) => i % 4 === 3 || Math.abs(value - 0x80) < 3)).toBe(true);
+        big._cs_close();
     }, 30_000);
 });
 

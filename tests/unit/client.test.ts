@@ -264,3 +264,17 @@ test('tells every listener about the FFmpeg module', async () => {
     workers[0]!.say({ type: 'module', state: 'ready' });
     expect(states).toEqual(['a loading', 'b loading', 'a ready', 'b ready']);
 });
+
+test('a worker that cannot be created is a crash, and the next request tries again', async () => {
+    let failures = 1;
+    const client = startEngine(() => {
+        if (failures--) throw new Error('no workers');
+        workers.push(new FakeWorker());
+        return workers[0] as unknown as Worker;
+    }, 1000);
+    await expect(client.probe(file)).rejects.toMatchObject({ name: 'ReadError', code: 'crashed' });
+    const second = client.probe(file);
+    await settle();
+    workers[0]!.say({ type: 'value', value: info });
+    await expect(second).resolves.toEqual(info);
+});

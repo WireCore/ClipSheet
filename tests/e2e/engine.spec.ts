@@ -1,10 +1,16 @@
 import { expect, test as base, type Page, type Worker } from '@playwright/test';
-import { copyFileSync, rmSync } from 'node:fs';
+import { copyFileSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { VideoInfo } from '../../src/engine/types';
 
 const fixture = (name: string) => `tests/fixtures/${name}`;
 
-const test = base.extend<{ choose: (path: string) => Promise<void> }>({
+type Choose = (file: string | { name: string; mimeType: string; buffer: Buffer }) => Promise<void>;
+/** Sends the WASM file in the place of the normal server */
+type SendWasm = (response: ServerResponse, wasm: Buffer) => void;
+
+const test = base.extend<{ choose: Choose; serve: (send: SendWasm) => Promise<string> }>({
     page: async ({ page }, use) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
@@ -13,7 +19,25 @@ const test = base.extend<{ choose: (path: string) => Promise<void> }>({
         await use(page);
         expect(errors).toEqual([]);
     },
-    choose: async ({ page }, use) => use((path) => page.locator('input').setInputFiles(path)),
+    choose: async ({ page }, use) => use((file) => page.locator('input').setInputFiles(file)),
+    // The app behind a server whose WASM file a test can delay, which Playwright's routes cannot
+    serve: async ({ request: api }, use) => {
+        let send: SendWasm;
+        const server = createServer(async (request, response) => {
+            const original = await api.get(`.${request.url}`);
+            const body = await original.body();
+            response.writeHead(original.status(), { 'Content-Type': original.headers()['content-type'] ?? '' });
+            if (request.url!.endsWith('.wasm')) send(response, body);
+            else response.end(body);
+        });
+        await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
+        await use(async (sendWasm) => {
+            send = sendWasm;
+            return `http://localhost:${(server.address() as AddressInfo).port}/tests/e2e/pages/engine.html`;
+        });
+        server.closeAllConnections();
+        server.close();
+    },
 });
 
 const probe = (page: Page) => page.evaluate(() => window.api.probe());
@@ -21,7 +45,7 @@ const frames = (page: Page, request: Parameters<typeof window.api.frames>[0]) =>
     page.evaluate((r) => window.api.frames(r), request);
 
 /** The engine's worker, which starts with the first request */
-async function engineWorker(page: Page, choose: (path: string) => Promise<void>): Promise<Worker> {
+async function engineWorker(page: Page, choose: Choose): Promise<Worker> {
     await choose(fixture('vp9.webm'));
     await probe(page);
     return page.workers().at(-1)!;
@@ -221,6 +245,73 @@ test('a worker that hangs is replaced after the timeout', async ({ page, choose 
     });
     expect(await probe(page)).toEqual({ name: 'ReadError', code: 'timeout' });
     expect(await probe(page)).toMatchObject({ codec: 'VP9' });
+});
+
+test('a slow download of the FFmpeg core is no timeout', async ({ page, choose, serve }) => {
+    const url = await serve(async (response, wasm) => {
+        const part = Math.ceil(wasm.length / 12);
+        for (let at = 0; at < wasm.length; at += part) {
+            response.write(wasm.subarray(at, at + part));
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        response.end();
+    });
+    await page.goto(url);
+    await page.evaluate(() => window.api.start(3000));
+    await choose(fixture('mpeg4.avi'));
+    expect(await probe(page)).toMatchObject({ codec: 'MPEG-4' });
+});
+
+test('a download that stops halfway ends with a timeout or, if it is cut off, with module', async ({
+    page,
+    choose,
+    serve,
+}) => {
+    const ends: SendWasm[] = [
+        () => {},
+        (response) => response.destroy(),
+        (response, wasm) => response.end(wasm.subarray(wasm.length / 2)),
+    ];
+    const url = await serve((response, wasm) => {
+        response.write(wasm.subarray(0, wasm.length / 2));
+        setTimeout(() => ends.shift()!(response, wasm), 200);
+    });
+    await page.goto(url);
+    await page.evaluate(() => window.api.start(3000));
+    await choose(fixture('mpeg4.avi'));
+    expect(await probe(page)).toEqual({ name: 'ReadError', code: 'timeout' });
+    expect(await probe(page)).toEqual({ name: 'ReadError', code: 'module' });
+    expect(await probe(page)).toMatchObject({ codec: 'MPEG-4' });
+});
+
+test('an FFmpeg core that does not start rejects with module', async ({ page, choose }) => {
+    const worker = await engineWorker(page, choose);
+    await worker.evaluate(() => {
+        const fail = async () => {
+            throw new WebAssembly.LinkError('import missing');
+        };
+        WebAssembly.instantiate = fail;
+        WebAssembly.instantiateStreaming = fail;
+    });
+    await choose(fixture('mpeg4.avi'));
+    expect(await probe(page)).toEqual({ name: 'ReadError', code: 'module' });
+});
+
+test('a frame that does not fit into the memory rejects with crashed', async ({ page, choose }) => {
+    await choose(fixture('mpeg4.avi'));
+    expect(await frames(page, { times: [1], width: 16384, height: 16384 })).toEqual({
+        name: 'ReadError',
+        code: 'crashed',
+    });
+    expect(await probe(page)).toMatchObject({ codec: 'MPEG-4' });
+});
+
+test('a damaged video is not unsupported only because FFmpeg lacks its codec', async ({ page, choose }) => {
+    // The browser can decode AV1, but this is VP9 with a wrong label
+    const buffer = readFileSync(fixture('vp9.webm'));
+    buffer.write('V_AV1', buffer.indexOf('V_VP9'));
+    await choose({ name: 'av1.webm', mimeType: 'video/webm', buffer });
+    expect(await probe(page)).toEqual({ name: 'ReadError', code: 'damaged' });
 });
 
 test('without a connection the FFmpeg core can be loaded later', async ({ page, choose, context }) => {

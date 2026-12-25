@@ -23,7 +23,6 @@ export async function openMediabunny(file: File, signal: AbortSignal, onProgress
         const end = (await track.getDurationFromMetadata()) ?? (await track.computeDuration());
         const rate = await track.computeFrameRateMetrics({ targetPacketCount: 60 });
         const audio = await input.getPrimaryAudioTrack();
-        const audioCodec = audio && ((await audio.getCodec()) ?? String(await audio.getInternalCodecId()));
 
         return {
             info: {
@@ -32,7 +31,7 @@ export async function openMediabunny(file: File, signal: AbortSignal, onProgress
                 height: Math.round(await track.getDisplayHeight()),
                 codec: codecName(codec),
                 fps: rate.probedPacketCount > 1 ? rate.bestGuessFrameRate : 0,
-                audio: audioCodec && codecName(audioCodec),
+                audio: audio && codecName((await audio.getCodec()) ?? (await audio.getInternalCodecId())),
                 size: file.size,
                 reader: 'mediabunny',
             },

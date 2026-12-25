@@ -35,13 +35,14 @@
  *               decoder also reports them until the first keyframe. 3000 are 50 s at 60 fps, far more than the usual
  *               distance between keyframes.
  *   MAX_PACKETS total size of those packets in bytes: 20 s at 100 Mbit/s.
- *   MAX_GAP     bytes read for a single video packet. Tracks are interleaved much more closely than that.
+ *   MAX_GAP     bytes read for a single video packet: an uncompressed 8K frame has 133 MB. Tracks are interleaved much
+ *               more closely than that.
  * A healthy file that exceeds a limit after a seek is not lost: cs_frame tries again from an earlier position, and at
  * the start of the file the first packet is a keyframe.
  */
 #define MAX_TRIES 3000
 #define MAX_PACKETS (256 * 1024 * 1024)
-#define MAX_GAP (64 * 1024 * 1024)
+#define MAX_GAP (160 * 1024 * 1024)
 /* Seconds past the target after which the search for a frame ends */
 #define SEARCH_AHEAD 30
 
@@ -64,6 +65,8 @@ static struct {
     int64_t start; /* timestamp of the first frame, in stream time base */
     double duration;
 } cs;
+
+static int frame_error; /* see cs_error */
 
 /* Returns the number of bytes, 0 at the end of the file, -1 if the callback threw */
 EM_JS(int, js_read, (uint8_t *target, double offset, int length), {
@@ -415,8 +418,11 @@ static uint8_t *to_rgba(int width, int height)
                                      AV_PIX_FMT_RGBA, SWS_BICUBIC, NULL, NULL, NULL);
     /* The padding is for scalers that write whole vectors */
     av_fast_malloc(&cs.rgba, &cs.rgba_size, (size_t)width * height * 4 + 64);
-    if (!cs.scaler || !cs.rgba)
+    if (!cs.scaler || !cs.rgba) {
+        if (!cs.rgba || sws_isSupportedInput(frame->format))
+            frame_error = AVERROR(ENOMEM);
         return NULL;
+    }
 
     /* Untagged video: the usual guess, HD is BT.709 */
     if (space == AVCOL_SPC_UNSPECIFIED)
@@ -439,12 +445,12 @@ static uint8_t *to_rgba(int width, int height)
 /*
  * Returns the frame at `seconds` after the start of the video as RGBA, scaled to exactly width x height and not
  * rotated. Times past the end give the last frame. The pointer is valid until the next cs_frame, cs_open or cs_close.
- * Returns 0 if there is no frame and also if memory runs out, e.g. for a huge frame; the two cannot be told apart.
- * Module.readError tells whether Module.read threw.
+ * Returns 0 if there is no frame. Module.readError tells whether Module.read threw, cs_error whether memory ran out.
  */
 EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
 {
     clear_read_error();
+    frame_error = 0;
     if (!cs.decoder || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE)
         return NULL;
     /* NaN becomes 0; the upper bound keeps the ticks within 64 bits */
@@ -459,9 +465,17 @@ EMSCRIPTEN_KEEPALIVE uint8_t *cs_frame(double seconds, int width, int height)
             ret = decode_to(to_ticks(seconds), to_ticks(FFMAX(from, 0)), from <= 0);
         else if (ret != AVERROR(ENOMEM))
             ret = 0;
+        if (ret == AVERROR(ENOMEM))
+            frame_error = ret;
         if (cs.read_failed || ret < 0 || (ret == 0 && from <= 0))
             return NULL;
         if (ret > 0)
             return to_rgba(width, height);
     }
+}
+
+/* After cs_frame returned 0: AVERROR(ENOMEM) if memory ran out, e.g. for a huge frame, otherwise 0 */
+EMSCRIPTEN_KEEPALIVE int cs_error(void)
+{
+    return frame_error;
 }

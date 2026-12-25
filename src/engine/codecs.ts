@@ -32,6 +32,8 @@ const names: Record<string, string> = {
     alaw: 'PCM',
 };
 
-export function codecName(codec: string): string {
+/** "?" for everything that is no name, such as the numbers by which some containers identify a codec */
+export function codecName(codec: unknown): string {
+    if (typeof codec !== 'string') return '?';
     return /^pcm[-_]/.test(codec) ? 'PCM' : (names[codec] ?? codec.toUpperCase());
 }
