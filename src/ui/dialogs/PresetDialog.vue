@@ -44,7 +44,7 @@ const groups = computed(() => [
 ]);
 
 const open = ref(false);
-// It would stay on top of a page that the back button of the browser opens
+// It would stay on top of a page that the back button of the browser opens. A question on top of it closes, too: as a no.
 watch(route, () => (open.value = false));
 const name = ref('');
 const nameMissing = ref(false);
@@ -91,7 +91,8 @@ function saveCurrent() {
 }
 
 const content = ref<HTMLElement>();
-const rows = () => [...content.value!.querySelectorAll<HTMLElement>('[data-row]')];
+/** None if the dialog was closed in the meantime */
+const rows = () => [...(content.value?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
 /** The focused button disappears with its template: the one that takes its place gets the focus, or the last one */
 async function removeOne(id: string, label: string) {
     if (busy.value) return;

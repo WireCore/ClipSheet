@@ -17,6 +17,10 @@ const GITHUB = 'https://docs.github.com/site-policy/privacy-policies/github-gene
         >
             <p>{{ t(`privacy.${topic}.text`) }}</p>
             <p v-if="topic === 'stored'">{{ t('privacy.stored.where') }}</p>
+            <template v-if="topic === 'delete'">
+                <p>{{ t('privacy.delete.copies') }}</p>
+                <p>{{ t('privacy.delete.all') }}</p>
+            </template>
             <ExternalLink v-if="topic === 'host'" :href="GITHUB">{{ t('privacy.host.link') }}</ExternalLink>
         </PageSection>
         <PageSection :title="t('privacy.contact.title')">

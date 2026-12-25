@@ -122,8 +122,30 @@ test('a dialog does not stay on top of a page', async ({ page }) => {
     await page.goBack();
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(heading(page, 'Hilfe')).toBeFocused();
+
+    // The question before deleting a template neither, and it counts as answered with no
+    await link(page, 'Zurück zu den Videos').click();
+    await page.getByRole('button', { name: 'Vorlage Standard' }).click();
+    await page.getByRole('dialog', { name: 'Vorlagen' }).getByRole('textbox').fill('Eins');
+    await page.keyboard.press('Enter');
+    const question = page.getByRole('alertdialog');
+    const trash = button(page, 'Vorlage Eins löschen');
+    await trash.click();
+    await expect(question).toBeVisible();
+    await page.goBack();
+    await expect(question).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(heading(page, 'Hilfe')).toBeFocused();
     await link(page, 'Lizenzen').click();
     await expect(heading(page, 'Lizenzen')).toBeFocused();
+    await link(page, 'Zurück zu den Videos').click();
+    await page.getByRole('button', { name: 'Vorlage Eins' }).click();
+    await expect(trash).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await trash.click();
+    await expect(question.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+    await question.getByRole('button', { name: 'Löschen' }).click();
+    await expect(trash).toHaveCount(0);
 });
 
 test('videos dropped on a page show up in the app', async ({ page }) => {

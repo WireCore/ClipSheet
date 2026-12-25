@@ -489,6 +489,36 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### tailwind-merge
+
+Tailwind Variants contains an adapted copy of it, which is part of the app.
+
+MIT: `tailwind-merge`
+
+```text
+MIT License
+
+Copyright (c) 2021 Dany Castillo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ### Mediabunny
 
 Unmodified. Source code: <https://github.com/Vanilagy/mediabunny/tree/v1.66.8>
@@ -2750,6 +2780,6 @@ BSD-3-Clause: `source-map-js`
 
 ISC: `picocolors`
 
-MIT: `@babel/helper-string-parser`, `@babel/helper-validator-identifier`, `@babel/parser`, `@babel/types`, `@jridgewell/sourcemap-codec`, `@oxc-project/types`, `@rolldown/pluginutils`, `@types/dom-mediacapture-transform`, `@types/dom-webcodecs`, `@vue/compiler-core`, `@vue/compiler-dom`, `@vue/compiler-sfc`, `@vue/compiler-ssr`, `@vue/server-renderer`, `@zag-js/accordion`, `@zag-js/angle-slider`, `@zag-js/async-list`, `@zag-js/avatar`, `@zag-js/carousel`, `@zag-js/cascade-select`, `@zag-js/clipboard`, `@zag-js/collapsible`, `@zag-js/date-input`, `@zag-js/date-picker`, `@zag-js/date-utils`, `@zag-js/drawer`, `@zag-js/editable`, `@zag-js/file-upload`, `@zag-js/file-utils`, `@zag-js/floating-panel`, `@zag-js/highlight-word`, `@zag-js/hotkeys`, `@zag-js/hover-card`, `@zag-js/image-cropper`, `@zag-js/json-tree-utils`, `@zag-js/listbox`, `@zag-js/marquee`, `@zag-js/navigation-menu`, `@zag-js/pagination`, `@zag-js/password-input`, `@zag-js/pin-input`, `@zag-js/popover`, `@zag-js/qr-code`, `@zag-js/rating-group`, `@zag-js/scroll-area`, `@zag-js/scroll-snap`, `@zag-js/signature-pad`, `@zag-js/splitter`, `@zag-js/steps`, `@zag-js/store`, `@zag-js/timer`, `@zag-js/toc`, `@zag-js/tooltip`, `@zag-js/tour`, `@zag-js/tree-view`, `csstype`, `estree-walker`, `fdir`, `magic-string`, `nanoid`, `perfect-freehand`, `picomatch`, `postcss`, `proxy-compare`, `proxy-memoize`, `rolldown`, `tailwind-merge`, `tinyglobby`, `uqr`, `vite`, `vue`
+MIT: `@babel/helper-string-parser`, `@babel/helper-validator-identifier`, `@babel/parser`, `@babel/types`, `@jridgewell/sourcemap-codec`, `@oxc-project/types`, `@rolldown/pluginutils`, `@types/dom-mediacapture-transform`, `@types/dom-webcodecs`, `@vue/compiler-core`, `@vue/compiler-dom`, `@vue/compiler-sfc`, `@vue/compiler-ssr`, `@vue/server-renderer`, `@zag-js/accordion`, `@zag-js/angle-slider`, `@zag-js/async-list`, `@zag-js/avatar`, `@zag-js/carousel`, `@zag-js/cascade-select`, `@zag-js/clipboard`, `@zag-js/collapsible`, `@zag-js/date-input`, `@zag-js/date-picker`, `@zag-js/date-utils`, `@zag-js/drawer`, `@zag-js/editable`, `@zag-js/file-upload`, `@zag-js/file-utils`, `@zag-js/floating-panel`, `@zag-js/highlight-word`, `@zag-js/hotkeys`, `@zag-js/hover-card`, `@zag-js/image-cropper`, `@zag-js/json-tree-utils`, `@zag-js/listbox`, `@zag-js/marquee`, `@zag-js/navigation-menu`, `@zag-js/pagination`, `@zag-js/password-input`, `@zag-js/pin-input`, `@zag-js/popover`, `@zag-js/qr-code`, `@zag-js/rating-group`, `@zag-js/scroll-area`, `@zag-js/scroll-snap`, `@zag-js/signature-pad`, `@zag-js/splitter`, `@zag-js/steps`, `@zag-js/store`, `@zag-js/timer`, `@zag-js/toc`, `@zag-js/tooltip`, `@zag-js/tour`, `@zag-js/tree-view`, `csstype`, `estree-walker`, `fdir`, `magic-string`, `nanoid`, `perfect-freehand`, `picomatch`, `postcss`, `proxy-compare`, `proxy-memoize`, `rolldown`, `tinyglobby`, `uqr`, `vite`, `vue`
 
 MPL-2.0: `lightningcss`
