@@ -231,6 +231,10 @@
     "save.singles": "Einzelbilder speichern",
     "save.singlesHint": "Jedes Bild zusätzlich als eigene Datei",
     "save.running": "{name} wird gespeichert",
+    "save.writing": {
+        "one": "{done} von {count} Datei",
+        "other": "{done} von {count} Dateien"
+    },
     "save.saved": {
         "one": "Gespeichert als {name}",
         "other": "{count} Dateien gespeichert: {name} und die Einzelbilder"

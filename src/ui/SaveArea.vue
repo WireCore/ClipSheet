@@ -41,7 +41,8 @@ const announced = computed(() => {
 
 const progress = computed(() => {
     const now = state.value;
-    return now?.kind === 'running' ? t('batch.reading', { done: now.done, count: now.count }) : '';
+    if (now?.kind !== 'running') return '';
+    return t(now.unit === 'files' ? 'save.writing' : 'batch.reading', { done: now.done, count: now.count });
 });
 
 const root = ref<HTMLElement>();

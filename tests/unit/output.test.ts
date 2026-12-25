@@ -1,12 +1,17 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULTS, type Settings } from '../../src/core/settings';
 import { Output } from '../../src/files/output';
 
 const file = (text: string) => new Blob([text]);
 
-/** Like a folder on Windows and macOS: names are found without regard to case */
+/** Like a folder on Windows and macOS: names are found without regard to case. NTFS compares them in upper case. */
 class Folder {
     kind = 'directory';
+    fold = (name: string) => name.toUpperCase();
+    /** Runs when the folder has been listed, for other programs that write at the same time */
+    listed = () => {};
+    /** Runs while a file is being written */
+    writing = () => {};
     entries = new Map<string, Folder | { kind: 'file'; name: string; text: string }>();
     fail: 'write' | 'close' | null = null;
     aborted = 0;
@@ -17,11 +22,14 @@ class Folder {
     async *values() {
         for (const entry of this.entries.values())
             yield entry instanceof Folder ? entry : this.handle(entry as { kind: 'file'; name: string; text: string });
+        this.listed();
     }
     handle(entry: { kind: 'file'; name: string; text: string }) {
         return {
             kind: 'file',
             name: entry.name,
+            entry,
+            isSameEntry: async (other: { entry?: unknown }) => other.entry === entry,
             createWritable: async () => {
                 let text = '';
                 const check = (step: string) => {
@@ -31,6 +39,7 @@ class Folder {
                     write: async (blob: Blob) => {
                         check('write');
                         text += await blob.text();
+                        this.writing();
                     },
                     close: async () => {
                         check('close');
@@ -45,23 +54,23 @@ class Folder {
         };
     }
     async getFileHandle(name: string, { create = false } = {}) {
-        let entry = this.entries.get(name.toLowerCase());
+        let entry = this.entries.get(this.fold(name));
         if (!entry && !create) throw new DOMException('', 'NotFoundError');
-        if (!entry) this.entries.set(name.toLowerCase(), (entry = { kind: 'file', name, text: '' }));
+        if (!entry) this.entries.set(this.fold(name), (entry = { kind: 'file', name, text: '' }));
         if (entry instanceof Folder) throw new DOMException('', 'TypeMismatchError');
         return this.handle(entry);
     }
     async getDirectoryHandle(name: string, { create = false } = {}) {
-        let entry = this.entries.get(name.toLowerCase());
+        let entry = this.entries.get(this.fold(name));
         if (!entry && !create) throw new DOMException('', 'NotFoundError');
-        if (!entry) this.entries.set(name.toLowerCase(), (entry = new Folder(name)));
+        if (!entry) this.entries.set(this.fold(name), (entry = new Folder(name)));
         return entry;
     }
     async removeEntry(name: string) {
-        this.entries.delete(name.toLowerCase());
+        this.entries.delete(this.fold(name));
     }
     put(name: string, text: string) {
-        this.entries.set(name.toLowerCase(), { kind: 'file', name, text });
+        this.entries.set(this.fold(name), { kind: 'file', name, text });
     }
     files(): Record<string, unknown> {
         return Object.fromEntries(
@@ -87,7 +96,7 @@ test('files of the same run are never overwritten', async () => {
 
 test('other files are overwritten only when asked for', async () => {
     folder.put('A.jpg', 'old');
-    folder.entries.set('b.jpg', new Folder('b.jpg'));
+    folder.entries.set(folder.fold('b.jpg'), new Folder('b.jpg'));
     expect(await output().write('a.jpg', [], file('new'))).toBe('a_2.jpg');
     expect(folder.files()).toEqual({ 'A.jpg': 'old', 'a_2.jpg': 'new', 'b.jpg': {} });
     const over = output({ existing: 'overwrite' });
@@ -107,6 +116,67 @@ test.each(['write', 'close'] as const)('a failure to %s leaves nothing behind', 
     expect(folder.files()).toEqual({ 'old.jpg': 'old' });
     folder.fail = null;
     expect(await out.write('new.jpg', [], file('x'))).toBe('new.jpg');
+});
+
+describe.each(['number', 'overwrite'] as const)('names that only the folder finds, %s', (existing) => {
+    const over = existing === 'overwrite';
+    beforeEach(() => folder.put('οδος.jpg', 'old'));
+
+    test('success', async () => {
+        expect(await output({ existing }).write('ΟΔΟΣ.jpg', [], file('new'))).toBe(over ? 'οδος.jpg' : 'ΟΔΟΣ_2.jpg');
+        expect(folder.files()).toEqual(over ? { 'οδος.jpg': 'new' } : { 'οδος.jpg': 'old', 'ΟΔΟΣ_2.jpg': 'new' });
+    });
+
+    test('failure', async () => {
+        folder.fail = 'write';
+        await expect(output({ existing }).write('ΟΔΟΣ.jpg', [], file('new'))).rejects.toThrow(DOMException);
+        expect(folder.files()).toEqual({ 'οδος.jpg': 'old' });
+    });
+
+    test('a file that appears after the list was read', async () => {
+        folder.listed = () => folder.put('late.jpg', 'other');
+        const out = output({ existing });
+        expect(await out.write('late.jpg', [], file('new'))).toBe(over ? 'late.jpg' : 'late_2.jpg');
+        expect(folder.files()['late.jpg']).toBe(over ? 'new' : 'other');
+        folder.fail = 'write';
+        folder.listed = () => folder.put('later.jpg', 'other');
+        await expect(out.write('later.jpg', [], file('new'))).rejects.toThrow(DOMException);
+        expect(folder.files()['later.jpg']).toBe('other');
+    });
+
+    test('files of the same run', async () => {
+        // A rule that nobody here knows
+        folder.fold = (name) => name.toUpperCase().replaceAll('0', 'O');
+        const out = output({ existing });
+        expect(await out.write('σς.jpg', [], file('1'))).toBe('σς.jpg');
+        expect(await out.write('ΣΣ.jpg', [], file('2'))).toBe('ΣΣ_2.jpg');
+        expect(await out.write('xo.jpg', [], file('3'))).toBe('xo.jpg');
+        expect(await out.write('x0.jpg', [], file('4'))).toBe('x0_2.jpg');
+        expect(folder.files()).toMatchObject({ 'σς.jpg': '1', 'ΣΣ_2.jpg': '2', 'xo.jpg': '3', 'x0_2.jpg': '4' });
+    });
+});
+
+test('a folder that tells case apart keeps both files', async () => {
+    folder.fold = (name) => name;
+    folder.put('A.jpg', 'other');
+    expect(await output({ existing: 'overwrite' }).write('a.jpg', [], file('new'))).toBe('a.jpg');
+    expect(folder.files()).toEqual({ 'A.jpg': 'other', 'a.jpg': 'new' });
+});
+
+test('cancelling while a file is written keeps the old one and leaves no half one', async () => {
+    folder.put('old.jpg', 'old');
+    for (const name of ['old.jpg', 'new.jpg']) {
+        const controller = new AbortController();
+        folder.writing = () => controller.abort();
+        const out = output({ existing: 'overwrite' });
+        await expect(out.write(name, [], file('x'), controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+        // Nor does it start with another one
+        await expect(out.write('b.jpg', [], file('x'), controller.signal)).rejects.toMatchObject({
+            name: 'AbortError',
+        });
+    }
+    expect(folder.aborted).toBe(2);
+    expect(folder.files()).toEqual({ 'old.jpg': 'old' });
 });
 
 test('the folder of a video is not created again', async () => {

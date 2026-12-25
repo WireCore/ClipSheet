@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { DEFAULTS, type Settings } from '../../src/core/settings';
 import type { Picked } from '../../src/files/intake';
 import type { Frame, FrameRequest, VideoInfo } from '../../src/engine/types';
 
@@ -354,4 +355,36 @@ test('saving stops the work in the background, which goes on afterwards', async 
     await expect(holdEngine(() => Promise.reject(new Error('no')))).rejects.toThrow('no');
     await settle();
     expect(log().slice(3)).toEqual(['probe b.mp4']);
+});
+
+test('gives the times of the preview only while they belong to the video and the settings', async () => {
+    const usedTimes = async () => (await import('../../src/store/videos')).usedTimes();
+    videos.add([pick('a.mp4'), pick('b.mp4')]);
+    expect(await usedTimes()).toBeNull();
+    last().answer(info);
+    await settle();
+    // Being read
+    expect(await usedTimes()).toBeNull();
+    const used = [4.5, ...last().request!.times.slice(1)];
+    last().answer(used);
+    await settle();
+    expect(await usedTimes()).toEqual({ ...used });
+
+    // The delay before anything is read again
+    for (const patch of [{ skipStart: 10 }, { avoidBlank: false }, { rows: 4 }, { rows: 6 }]) {
+        const before = Object.fromEntries(Object.keys(patch).map((key) => [key, DEFAULTS[key as keyof Settings]]));
+        change(patch);
+        expect(await usedTimes()).toBeNull();
+        change(before);
+        expect(await usedTimes()).toEqual({ ...used });
+    }
+    videos.move(2, 1);
+    expect(await usedTimes()).toBeNull();
+    videos.reset(2);
+    // No other frames, only another look
+    change({ gap: 12 });
+    expect(await usedTimes()).toEqual({ ...used });
+
+    videos.current.value = videos.list.value[1]!;
+    expect(await usedTimes()).toBeNull();
 });

@@ -264,6 +264,7 @@ test('cancels, and leaves the finished files', async ({ page }) => {
 
     await saveButton(page).click();
     await expect.poll(() => downloads, { timeout: 30_000 }).toBeGreaterThan(1);
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /^\d+ von 21 Dateien$/);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(alert(page, /Speichern abgebrochen.*Dateien sind schon gespeichert/)).toBeVisible();
     expect(downloads).toBeLessThan(21);
@@ -283,6 +284,16 @@ test('says when the image cannot be created', async ({ page }) => {
     await expect(page.getByRole('alert')).toContainText('Schließe andere Tabs');
     // The preview is not affected
     await ready(page);
+});
+
+test('does not save an image that the browser has lost', async ({ page }) => {
+    await onlyDownloads(page);
+    await open(page, 'vp9.webm');
+    await page.evaluate(() => {
+        OffscreenCanvasRenderingContext2D.prototype.isContextLost = () => true;
+    });
+    await saveButton(page).click();
+    await expect(page.getByRole('alert')).toContainText('Das Bild konnte nicht erstellt werden');
 });
 
 test.describe('in a folder', () => {

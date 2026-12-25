@@ -72,6 +72,16 @@ const times = computed(() =>
     })
 );
 
+/**
+ * The times that the preview shows, as overrides for the export: blank frames, judged again in another size, could be
+ * replaced by other ones. null until every frame belongs to the current video and settings.
+ */
+export function usedTimes(): Video['overrides'] | null {
+    const { keys } = wanted.value ?? { keys: null };
+    if (!keys?.every((key, i) => frames.value[i]?.key === key)) return null;
+    return { ...times.value };
+}
+
 const reading = computed(() => {
     const video = current.value;
     return !!video && !video.error && (!video.info || complete.value !== wanted.value);

@@ -6,11 +6,11 @@ import { exportSheet } from '../draw/export';
 import { ReadError } from '../engine/types';
 import { Output } from '../files/output';
 import { useSettings } from './settings';
-import { engine, holdEngine, useVideos, type Video } from './videos';
+import { engine, holdEngine, usedTimes, useVideos, type Video } from './videos';
 
-/** `written`: files that were finished before the end; `error`: start of the keys of the texts */
+/** `unit`: what is counted; `written`: files finished before the end; `error`: start of the keys of the texts */
 type SaveState =
-    | { kind: 'running'; video: string; done: number; count: number }
+    | { kind: 'running'; video: string; unit: 'frames' | 'files'; done: number; count: number }
     | { kind: 'saved'; name: string; count: number; download: boolean }
     | { kind: 'cancelled'; written: number }
     | { kind: 'failed'; error: string; video: string; written: number };
@@ -34,6 +34,14 @@ let controller: AbortController | null = null;
 watch(current, () => {
     if (state.value?.kind !== 'running') state.value = null;
 });
+
+// Nothing would show the progress any more, nor offer to cancel
+watch(
+    () => list.value.length,
+    (count) => {
+        if (!count) controller?.abort();
+    }
+);
 
 /** The name under which the image of a video is saved, as long as there is no such file */
 export function imageName({ file, info }: Pick<Video, 'file' | 'info'>, s: Settings): string {
@@ -81,7 +89,7 @@ async function save(): Promise<void> {
     if (busy || !video?.info || video.error) return;
     busy = true;
     // Changes from now on are for the next image
-    const v: Video = { ...video, overrides: { ...video.overrides } };
+    const v: Video = { ...video, overrides: usedTimes() ?? { ...video.overrides } };
     const s = structuredClone(toRaw(settings));
     const beside = place.value === 'beside';
     s.target = beside ? 'beside' : 'folder';
@@ -95,8 +103,9 @@ async function save(): Promise<void> {
         if (target && (await target.requestPermission({ mode: 'readwrite' })) !== 'granted')
             throw new DOMException('', 'NotAllowedError');
 
-        const count = s.cols * s.rows;
-        const progress = (done: number) => (state.value = { kind: 'running', video: v.file.name, done, count });
+        const running = (unit: 'frames' | 'files', done: number, count: number) =>
+            (state.value = { kind: 'running', video: v.file.name, unit, done, count });
+        const progress = (done: number) => running('frames', done, s.cols * s.rows);
         progress(0);
         errorKey = (error) => (error instanceof ReadError ? `error.${error.code}` : 'save.error.image');
         const assets = { image: null, logo: null };
@@ -105,13 +114,15 @@ async function save(): Promise<void> {
         errorKey = writeError;
         const output = new Output(target, s);
         const path = beside ? v.path : s.keepTree ? v.path.map(safeName).filter(Boolean) : [];
-        const name = await output.write(imageName(v, s), path, sheet);
-        written++;
-        for (const { index, blob } of singles) {
-            own.signal.throwIfAborted();
-            await output.write(withSuffix(name, `_${String(index + 1).padStart(2, '0')}`), path, blob);
+        const write = async (name: string, blob: Blob) => {
+            running('files', written, 1 + singles.length);
+            const result = await output.write(name, path, blob, own.signal);
             written++;
-        }
+            return result;
+        };
+        const name = await write(imageName(v, s), sheet);
+        for (const { index, blob } of singles)
+            await write(withSuffix(name, `_${String(index + 1).padStart(2, '0')}`), blob);
         state.value = { kind: 'saved', name, count: written, download: !target };
     } catch (error) {
         state.value = own.signal.aborted

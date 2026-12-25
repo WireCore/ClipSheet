@@ -231,6 +231,10 @@
     "save.singles": "Save single frames",
     "save.singlesHint": "Also save every frame as its own file",
     "save.running": "Saving {name}",
+    "save.writing": {
+        "one": "{done} of {count} file",
+        "other": "{done} of {count} files"
+    },
     "save.saved": {
         "one": "Saved as {name}",
         "other": "{count} files saved: {name} and the single frames"

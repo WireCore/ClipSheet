@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Settings } from '../../src/core/settings';
+import { frameRequest } from '../../src/core/times';
+import type { Frame, FrameRequest, VideoInfo } from '../../src/engine/types';
+import type { Video } from '../../src/store/videos';
+
+const info = { duration: 100, width: 1920, height: 1080 } as VideoInfo;
+/** The first frame is replaced by one 2 s later. `null`: nothing is answered. */
+let shift: number | null;
+const engine = {
+    probe: async () => info,
+    async *frames(_: File, request: FrameRequest): AsyncGenerator<Frame> {
+        if (shift === null) await new Promise(() => {});
+        for (const [index, time] of request.times.entries())
+            yield {
+                index,
+                time: index || request.fixed[0] ? time : time + shift!,
+                bitmap: { close() {} } as ImageBitmap,
+            };
+    },
+    onModule() {},
+};
+const exportSheet = vi.fn();
+vi.mock('../../src/engine/client', () => ({ createEngine: () => engine }));
+vi.mock('../../src/draw/thumbnail', () => ({ THUMBNAIL: { width: 1, height: 1 }, thumbnail: () => 'x' }));
+vi.mock('../../src/draw/export', () => ({ exportSheet: (...args: unknown[]) => exportSheet(...args) }));
+
+type Store = typeof import('../../src/store/videos');
+let videos: ReturnType<Store['useVideos']>;
+let saving: ReturnType<(typeof import('../../src/store/save'))['useSave']>;
+let change: ReturnType<(typeof import('../../src/store/settings'))['useSettings']>['change'];
+
+beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', { createElement: () => ({ click() {} }) });
+    shift = 2;
+    exportSheet.mockReset().mockResolvedValue({ sheet: new Blob(['x']), singles: [] });
+    videos = (await import('../../src/store/videos')).useVideos();
+    saving = (await import('../../src/store/save')).useSave();
+    change = (await import('../../src/store/settings')).useSettings().change;
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
+const open = async () => {
+    videos.add([{ file: new File(['x'], 'a.mp4'), path: [], folder: null }]);
+    await vi.advanceTimersByTimeAsync(0);
+};
+async function saved() {
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    const [, video, s] = exportSheet.mock.lastCall as [unknown, Video, Settings];
+    return { ...frameRequest(info, s, video.overrides, 1), overrides: video.overrides };
+}
+
+test('a finished preview decides the frames', async () => {
+    await open();
+    const { times, fixed } = await saved();
+    expect(times).toEqual(videos.times.value);
+    expect(times[0]).toBe(4.5);
+    expect(fixed).toEqual(Array(20).fill(true));
+    // The frames of the user's own stay what they are
+    expect(videos.current.value!.overrides).toEqual({});
+});
+
+test('times of older settings are never used', async () => {
+    await open();
+    videos.move(3, 1);
+    change({ skipStart: 20 });
+    // During the delay, in which nothing is read
+    const delayed = await saved();
+    expect(delayed.overrides).toEqual({ 3: 18.5 });
+    expect(delayed.times[0]).toBe(22);
+
+    shift = null;
+    change({ skipStart: 40 });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(videos.reading.value).toBe(true);
+    const reading = await saved();
+    expect(reading.overrides).toEqual({ 3: 18.5 });
+    expect(reading.times[0]).toBe(41.5);
+});
+
+test('an empty list ends the save', async () => {
+    await open();
+    let signal!: AbortSignal;
+    exportSheet.mockImplementation((...args: unknown[]) => {
+        signal = args.at(-1) as AbortSignal;
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    });
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'frames' });
+    videos.remove([videos.current.value!.id]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signal.aborted).toBe(true);
+    await done;
+    expect(saving.state.value).toEqual({ kind: 'cancelled', written: 0 });
+});
+
+test('counts the files while they are written', async () => {
+    await open();
+    const blob = new Blob(['x']);
+    exportSheet.mockResolvedValue({ sheet: blob, singles: [0, 1].map((index) => ({ index, time: 0, blob })) });
+    const done = saving.save();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(saving.state.value).toMatchObject({ kind: 'running', unit: 'files', done: 1, count: 3 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(saving.state.value).toMatchObject({ kind: 'saved', count: 3 });
+});

@@ -30,6 +30,8 @@ export async function exportSheet(
     const request = frameRequest(info, s, v.overrides, zoom);
 
     const canvas = new OffscreenCanvas(l.width, l.height);
+    // Otherwise the browser would restore a lost canvas empty, and an empty image would be saved
+    canvas.addEventListener('contextlost', (event) => event.preventDefault());
     const single = new OffscreenCanvas(1, 1);
     const singles: { index: number; time: number; blob: Blob }[] = [];
     try {
@@ -52,6 +54,8 @@ export async function exportSheet(
         }
         drawTop(ctx, l, s, content, a);
         signal.throwIfAborted();
+        // Older browsers do not have it
+        if (ctx.isContextLost?.()) throw new Error('canvas lost');
         const sheet = await encode(canvas, s.format, s.quality);
         signal.throwIfAborted();
         return { sheet, singles: singles.sort((one, other) => one.index - other.index) };
