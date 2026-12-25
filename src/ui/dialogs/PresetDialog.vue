@@ -13,6 +13,7 @@ import {
 } from '@wirecore/wirelayer-vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { PRESETS } from '../../core/presets';
+import { route } from '../../core/route';
 import { DEFAULTS } from '../../core/settings';
 import { cleanName, TemplateError } from '../../core/templates';
 import { t } from '../../i18n';
@@ -43,6 +44,8 @@ const groups = computed(() => [
 ]);
 
 const open = ref(false);
+// It would stay on top of a page that the back button of the browser opens
+watch(route, () => (open.value = false));
 const name = ref('');
 const nameMissing = ref(false);
 /** Start of the keys of the texts */

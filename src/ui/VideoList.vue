@@ -8,6 +8,7 @@ import { useBatch } from '../store/batch';
 import { useSave } from '../store/save';
 import { useVideos, type Video } from '../store/videos';
 import { Download, Film, Folder, Plus, Trash, Warning } from './icons';
+import PageLinks from './PageLinks.vue';
 
 const emit = defineEmits<{ choose: [] }>();
 const { list, current, selected, query, remove, take, taking, nothingFound } = useVideos();
@@ -147,5 +148,6 @@ async function removeSelected() {
                 {{ t('list.remove') }}
             </Button>
         </div>
+        <PageLinks class="mt-auto px-1.5 pt-2" />
     </nav>
 </template>

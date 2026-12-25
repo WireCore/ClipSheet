@@ -18,7 +18,9 @@
         "format:check": "prettier --check .",
         "test": "vitest run",
         "e2e": "sh tools/e2e.sh",
-        "guard": "sh tools/guard.sh"
+        "guard": "sh tools/guard.sh",
+        "licenses": "node --experimental-strip-types tools/check-licenses.ts",
+        "release:check": "node --experimental-strip-types tools/release-check.ts"
     },
     "dependencies": {
         "@fontsource-variable/jetbrains-mono": "5.3.1",

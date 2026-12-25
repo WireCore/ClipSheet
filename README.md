@@ -18,4 +18,4 @@ npm run e2e
 
 ## License
 
-[MIT](LICENSE), except for the FFmpeg core in `src/engine/ffmpeg-core`, which is LGPL-2.1-or-later. See [tools/ffmpeg](tools/ffmpeg/README.md).
+[MIT](LICENSE), except for the FFmpeg core in `src/engine/ffmpeg-core`, which is LGPL-2.1-or-later. See [tools/ffmpeg](tools/ffmpeg/README.md). All other components and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

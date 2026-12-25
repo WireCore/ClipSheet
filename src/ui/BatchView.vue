@@ -10,6 +10,7 @@ import { imageName } from '../store/save';
 import { percent } from './controls';
 import { focusHeading } from './focus';
 import { Download, Film, Folder, Pause, Warning } from './icons';
+import PageLinks from './PageLinks.vue';
 
 const { jobs, status, problem, begun, target, pause, resume, cancel, changeFolder, close } = useBatch();
 
@@ -221,5 +222,6 @@ watch(active, async () => {
             <p>{{ t('batch.folderHint') }}</p>
             <p>{{ t('batch.logHint') }}</p>
         </div>
+        <PageLinks />
     </main>
 </template>

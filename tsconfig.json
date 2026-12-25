@@ -18,8 +18,9 @@
         "resolveJsonModule": true,
 
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "skipLibCheck": true
     },
-    "include": ["src", "tests", "*.config.ts"],
+    "include": ["src", "tests", "tools", "*.config.ts"],
     "exclude": ["tests/fixtures"]
 }

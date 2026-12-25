@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { useVideos } from '../store/videos';
 import FormatList from './FormatList.vue';
 import { Film, Folder, Lock } from './icons';
+import PageLinks from './PageLinks.vue';
 
 const { take, taking, nothingFound } = useVideos();
 
@@ -61,5 +62,6 @@ const cells = [1, 2, 3, 4, 5].flatMap((row) =>
             <Lock class="mt-0.5" />
             <span>{{ t('start.local') }}</span>
         </p>
+        <PageLinks class="justify-center" />
     </main>
 </template>

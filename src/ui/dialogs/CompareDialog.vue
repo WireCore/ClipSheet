@@ -13,6 +13,7 @@ import {
 } from '@wirecore/wirelayer-vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { bytes } from '../../core/format';
+import { route } from '../../core/route';
 import { LIMITS } from '../../core/settings';
 import { lang, t } from '../../i18n';
 import { useCompare } from '../../store/compare';
@@ -39,6 +40,8 @@ const sizeText = computed(() => {
 });
 
 const open = ref(false);
+// It would stay on top of a page that the back button of the browser opens
+watch(route, () => (open.value = false));
 watch(open, (now) => (now ? void start() : close()));
 onUnmounted(close);
 
