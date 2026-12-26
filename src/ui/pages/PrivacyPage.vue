@@ -16,7 +16,10 @@ const GITHUB = 'https://docs.github.com/site-policy/privacy-policies/github-gene
             :title="t(`privacy.${topic}.title`)"
         >
             <p>{{ t(`privacy.${topic}.text`) }}</p>
-            <p v-if="topic === 'stored'">{{ t('privacy.stored.where') }}</p>
+            <template v-if="topic === 'stored'">
+                <p>{{ t('privacy.stored.where') }}</p>
+                <p>{{ t('privacy.stored.shared') }}</p>
+            </template>
             <template v-if="topic === 'delete'">
                 <p>{{ t('privacy.delete.copies') }}</p>
                 <p>{{ t('privacy.delete.all') }}</p>

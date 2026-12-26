@@ -463,6 +463,7 @@
     "privacy.stored.title": "Qué guarda el navegador",
     "privacy.stored.text": "ClipSheet recuerda tus ajustes, tus plantillas propias, tu logotipo y tu imagen de fondo, y también el idioma y el modo claro u oscuro si los eliges. No guarda en el navegador vídeos, imágenes terminadas ni nombres de archivo.",
     "privacy.stored.where": "Todo esto está solo en este navegador, en el «Local Storage» y la «IndexedDB» de esta página, con nombres que empiezan por «clipsheet».",
+    "privacy.stored.shared": "Los navegadores no separan esta página de otras páginas en wirecore.github.io, por lo que estas podrían leer los datos guardados.",
     "privacy.delete.title": "Cómo eliminarlo",
     "privacy.delete.text": "Las plantillas propias se eliminan en la lista de plantillas. El logotipo y la imagen de fondo se quitan en «Aspecto», dentro de «Más opciones», mientras están activados. Desactivarlos no basta para eliminarlos.",
     "privacy.delete.copies": "Cada plantilla propia tiene su propia copia de sus imágenes. Cuando eliges una plantilla, ClipSheet guarda sus imágenes también como tu logotipo y tu imagen de fondo. Allí se quedan aunque elimines la plantilla.",

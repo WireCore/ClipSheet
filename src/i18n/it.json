@@ -463,6 +463,7 @@
     "privacy.stored.title": "Che cosa salva il browser",
     "privacy.stored.text": "ClipSheet ricorda le tue impostazioni, i tuoi modelli, il tuo logo e la tua immagine di sfondo, e anche la lingua e la modalità chiara o scura, se le scegli. Nel browser non salva video, immagini finite né nomi di file.",
     "privacy.stored.where": "Tutto questo si trova solo in questo browser, nel «Local Storage» e nella «IndexedDB» di questa pagina, sotto nomi che iniziano con «clipsheet».",
+    "privacy.stored.shared": "I browser non separano questa pagina dalle altre pagine su wirecore.github.io, che potrebbero quindi leggere i dati salvati.",
     "privacy.delete.title": "Come eliminarlo",
     "privacy.delete.text": "I tuoi modelli si eliminano nell’elenco dei modelli. Il logo e l’immagine di sfondo si rimuovono in «Aspetto», sotto «Altre opzioni», finché sono attivi. Disattivarli non basta per eliminarli.",
     "privacy.delete.copies": "Ogni tuo modello ha una propria copia delle sue immagini. Quando scegli un modello, ClipSheet salva le sue immagini anche come tuo logo e tua immagine di sfondo. Restano lì anche se elimini il modello.",

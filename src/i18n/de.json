@@ -446,6 +446,7 @@
     "privacy.stored.title": "Was der Browser speichert",
     "privacy.stored.text": "ClipSheet merkt sich deine Einstellungen, eigene Vorlagen, dein Logo und dein Hintergrundbild, außerdem Sprache und Farbmodus, wenn du sie wählst. Videos, fertige Bilder und Dateinamen speichert es nicht im Browser.",
     "privacy.stored.where": "Das alles liegt nur in diesem Browser, im „Local Storage“ und in der „IndexedDB“ dieser Seite, unter Namen, die mit „clipsheet“ beginnen.",
+    "privacy.stored.shared": "Browser trennen diese Seite nicht von anderen Seiten unter wirecore.github.io. Diese könnten die gespeicherten Daten deshalb lesen.",
     "privacy.delete.title": "Wie du das löschst",
     "privacy.delete.text": "Eigene Vorlagen löschst du in der Liste der Vorlagen. Logo und Hintergrundbild entfernst du unter „Aussehen“ bei „Mehr Optionen“, solange sie eingeschaltet sind. Ausschalten allein löscht sie nicht.",
     "privacy.delete.copies": "Jede eigene Vorlage hat eine eigene Kopie ihrer Bilder. Wählst du eine Vorlage, speichert ClipSheet ihre Bilder auch als dein Logo und dein Hintergrundbild. Dort bleiben sie, wenn du die Vorlage löschst.",

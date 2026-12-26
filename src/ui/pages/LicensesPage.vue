@@ -91,7 +91,7 @@ void load();
         </PageSection>
         <PageSection :title="t('licenses.source')">
             <ExternalLink :href="REPOSITORY">ClipSheet</ExternalLink>
-            <ExternalLink :href="`${REPOSITORY}/tree/main/tools/ffmpeg`">{{ t('licenses.recipe') }}</ExternalLink>
+            <ExternalLink :href="`${REPOSITORY}/tree/v1.0.0/tools/ffmpeg`">{{ t('licenses.recipe') }}</ExternalLink>
             <ExternalLink :href="`https://ffmpeg.org/releases/ffmpeg-${FFMPEG}.tar.xz`">
                 {{ `FFmpeg ${FFMPEG}` }}
             </ExternalLink>

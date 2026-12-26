@@ -2,7 +2,7 @@
 
 Turns a video into one overview image: a grid of frames with their times, below a header with name, length and format. It runs entirely in the browser. Videos are only read and never uploaded.
 
-**Web address:** not published yet
+**Web address:** <https://wirecore.github.io/ClipSheet/>
 
 ![ClipSheet with four test videos: the list on the left, the overview image in the middle, the settings on the right](docs/screenshot.png)
 

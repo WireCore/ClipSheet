@@ -446,6 +446,7 @@
     "privacy.stored.title": "Tarayıcının sakladıkları",
     "privacy.stored.text": "ClipSheet ayarlarınızı, kendi şablonlarınızı, logonuzu ve arka plan resminizi, ayrıca seçerseniz dili ve açık veya koyu modu saklar. Videoları, tamamlanmış görüntüleri ve dosya adlarını tarayıcıda saklamaz.",
     "privacy.stored.where": "Bunların tümü yalnızca bu tarayıcıda, bu sayfanın “Local Storage” ve “IndexedDB” alanlarında, “clipsheet” ile başlayan adlar altında bulunur.",
+    "privacy.stored.shared": "Tarayıcılar bu sayfayı wirecore.github.io altındaki diğer sayfalardan ayırmaz. Bu nedenle o sayfalar kayıtlı verileri okuyabilir.",
     "privacy.delete.title": "Bunları nasıl silersiniz",
     "privacy.delete.text": "Kendi şablonlarınızı şablon listesinde silersiniz. Logoyu ve arka plan resmini, açık oldukları sürece “Görünüm” altındaki “Diğer seçenekler” bölümünde kaldırırsınız. Yalnızca kapatmak onları silmez.",
     "privacy.delete.copies": "Her şablonunuzda resimlerinin ayrı bir kopyası vardır. Bir şablon seçtiğinizde ClipSheet, resimlerini sizin logonuz ve arka plan resminiz olarak da saklar. Şablonu silseniz bile orada kalırlar.",

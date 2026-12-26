@@ -463,6 +463,7 @@
     "privacy.stored.title": "Ce que le navigateur enregistre",
     "privacy.stored.text": "ClipSheet retient vos réglages, vos propres modèles, votre logo et votre image d’arrière-plan, ainsi que la langue et le mode clair ou sombre si vous les choisissez. Il n’enregistre dans le navigateur ni vidéos, ni images terminées, ni noms de fichiers.",
     "privacy.stored.where": "Tout cela se trouve uniquement dans ce navigateur, dans le «\u00a0Local Storage\u00a0» et l’«\u00a0IndexedDB\u00a0» de cette page, sous des noms qui commencent par «\u00a0clipsheet\u00a0».",
+    "privacy.stored.shared": "Les navigateurs ne séparent pas cette page des autres pages sous wirecore.github.io. Celles-ci pourraient donc lire les données enregistrées.",
     "privacy.delete.title": "Comment le supprimer",
     "privacy.delete.text": "Vous supprimez vos propres modèles dans la liste des modèles. Vous retirez le logo et l’image d’arrière-plan sous «\u00a0Aspect\u00a0», dans «\u00a0Plus d’options\u00a0», tant qu’ils sont activés. Les désactiver ne suffit pas à les supprimer.",
     "privacy.delete.copies": "Chacun de vos modèles a sa propre copie de ses images. Quand vous choisissez un modèle, ClipSheet enregistre aussi ses images comme votre logo et votre image d’arrière-plan. Elles y restent même si vous supprimez le modèle.",

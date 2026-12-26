@@ -480,6 +480,7 @@
     "privacy.stored.title": "Co zapisuje przeglądarka",
     "privacy.stored.text": "ClipSheet zapamiętuje Twoje ustawienia, własne szablony, logo i obraz tła, a także język oraz tryb jasny lub ciemny, jeśli je wybierzesz. Nie zapisuje w przeglądarce filmów, gotowych obrazów ani nazw plików.",
     "privacy.stored.where": "Wszystko to znajduje się tylko w tej przeglądarce, w „Local Storage” i „IndexedDB” tej strony, pod nazwami zaczynającymi się od „clipsheet”.",
+    "privacy.stored.shared": "Przeglądarki nie oddzielają tej strony od innych stron w domenie wirecore.github.io, dlatego strony te mogłyby odczytać zapisane dane.",
     "privacy.delete.title": "Jak to usunąć",
     "privacy.delete.text": "Własne szablony usuwasz na liście szablonów. Logo i obraz tła usuwasz na karcie „Wygląd” w sekcji „Więcej opcji”, dopóki są włączone. Samo wyłączenie ich nie usuwa.",
     "privacy.delete.copies": "Każdy własny szablon ma własną kopię swoich obrazów. Gdy wybierasz szablon, ClipSheet zapisuje jego obrazy także jako Twoje logo i Twój obraz tła. Pozostaną tam, nawet jeśli usuniesz szablon.",

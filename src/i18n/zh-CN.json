@@ -429,6 +429,7 @@
     "privacy.stored.title": "浏览器会保存什么",
     "privacy.stored.text": "ClipSheet 会记住你的设置、自己的模板、徽标和背景图片，以及你选择过的语言和浅色或深色模式。它不会在浏览器中保存视频、完成的图片或文件名。",
     "privacy.stored.where": "这些内容只存在于这个浏览器中，位于本页面的“Local Storage”和“IndexedDB”里，名称都以“clipsheet”开头。",
+    "privacy.stored.shared": "浏览器不会将此页面与 wirecore.github.io 下的其他页面隔离，因此那些页面有可能读取已保存的数据。",
     "privacy.delete.title": "如何删除",
     "privacy.delete.text": "你可以在模板列表中删除自己的模板。徽标和背景图片可以在“外观”的“更多选项”中移除，前提是它们处于开启状态。仅仅关闭并不会删除它们。",
     "privacy.delete.copies": "你的每个模板都有各自的图片副本。选择模板时，ClipSheet 也会把其中的图片保存为你的徽标和背景图片。删除模板后，它们仍会留在那里。",

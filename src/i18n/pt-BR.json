@@ -463,6 +463,7 @@
     "privacy.stored.title": "O que o navegador guarda",
     "privacy.stored.text": "O ClipSheet guarda suas configurações, seus próprios modelos, seu logo e sua imagem de fundo, além do idioma e do modo claro ou escuro, se você os escolher. Ele não guarda no navegador vídeos, imagens prontas nem nomes de arquivos.",
     "privacy.stored.where": "Tudo isso fica apenas neste navegador, no “Local Storage” e no “IndexedDB” desta página, com nomes que começam com “clipsheet”.",
+    "privacy.stored.shared": "Os navegadores não separam esta página de outras páginas em wirecore.github.io. Por isso, essas páginas poderiam ler os dados salvos.",
     "privacy.delete.title": "Como excluir",
     "privacy.delete.text": "Seus próprios modelos são excluídos na lista de modelos. O logo e a imagem de fundo são removidos em “Aparência”, dentro de “Mais opções”, enquanto estão ativados. Só desativá-los não os exclui.",
     "privacy.delete.copies": "Cada modelo seu tem uma cópia própria das imagens dele. Quando você escolhe um modelo, o ClipSheet guarda as imagens dele também como seu logo e sua imagem de fundo. Elas continuam lá mesmo se você excluir o modelo.",

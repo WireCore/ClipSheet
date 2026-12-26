@@ -446,6 +446,7 @@
     "privacy.stored.title": "What the browser stores",
     "privacy.stored.text": "ClipSheet remembers your settings, your own templates, your logo and your background image, and also the language and the color mode if you choose them. It does not store videos, finished images or file names in the browser.",
     "privacy.stored.where": "All of this is only in this browser, in the “Local Storage” and the “IndexedDB” of this page, under names that begin with “clipsheet”.",
+    "privacy.stored.shared": "Browsers do not separate this page from other pages under wirecore.github.io, so those pages could read the stored data.",
     "privacy.delete.title": "How to delete it",
     "privacy.delete.text": "You delete your own templates in the list of templates. You remove the logo and the background image under “Appearance” in “More options” while they are switched on. Switching them off does not delete them.",
     "privacy.delete.copies": "Each of your own templates has its own copy of its images. When you choose a template, ClipSheet also stores its images as your logo and your background image. They stay there when you delete the template.",
