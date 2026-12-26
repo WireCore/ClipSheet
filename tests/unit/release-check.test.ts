@@ -183,6 +183,14 @@ test('allows only the known exceptions', () => {
     expect(check(root, CONTACT)).toHaveLength(2);
 });
 
+test('allows the commits of Dependabot', () => {
+    commit(
+        'Bump it\n\nSigned-off-by: dependabot[bot] <support@github.com>',
+        '49699333+dependabot[bot]@users.noreply.github.com'
+    );
+    expect(check(root, CONTACT)).toEqual([]);
+});
+
 test('fails when a part of the history is missing', () => {
     commit();
     const copy = join(root, 'copy');

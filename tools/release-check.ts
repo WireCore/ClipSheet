@@ -32,6 +32,8 @@ const ALLOWED = [
     // GitHub's own address and those it gives its users to hide the real one
     /^noreply@github\.com$/,
     /^[\w+-]+@users\.noreply\.github\.com$/,
+    // In the messages of Dependabot
+    /^support@github\.com$/,
     // The public contact of the published page, see src/core/contact.ts
     /^info@wirecore\.net$/,
     // Compiled into the FFmpeg core: the home folder that Emscripten imitates and the mailing list of FFmpeg

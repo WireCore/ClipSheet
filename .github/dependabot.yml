@@ -1,0 +1,10 @@
+# Only the GitHub Actions of .github/workflows. npm dependencies have fixed versions and are updated by hand.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: monthly
+      groups:
+          actions:
+              patterns: ['*']
