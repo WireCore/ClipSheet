@@ -153,6 +153,14 @@ test.describe('in a narrow window', () => {
         await expect(height).toBeFocused();
         await expect.poll(free).toBe(true);
 
+        // The preview gets its new size only later, and the browser does not keep the field in place
+        await page.evaluate(() => (document.documentElement.style.overflowAnchor = 'none'));
+        await page
+            .getByRole('main')
+            .evaluate((main: HTMLElement) => (main.style.minHeight = `${main.offsetHeight + 300}px`));
+        await expect(height).toBeFocused();
+        await expect.poll(free).toBe(true);
+
         await page.locator('#frame-0').focus();
         for (let i = 0; i < 40; i++) {
             await page.keyboard.press('Tab');

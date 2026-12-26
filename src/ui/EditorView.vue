@@ -50,6 +50,7 @@ watch([wide, noticesBelow], async () => {
 });
 
 const { ref: notices, height: noticesHeight } = useElementSize();
+const { ref: main, height: mainHeight } = useElementSize();
 const page = document.documentElement.style;
 /** What has the focus must not lie below the notices */
 function uncover(focused: Element) {
@@ -57,7 +58,8 @@ function uncover(focused: Element) {
     const place = focused.getBoundingClientRect();
     if (height && place.top < innerHeight && place.bottom > top) focused.scrollIntoView({ block: 'nearest' });
 }
-watch(noticesHeight, () => {
+// A preview that changes its size moves the settings below it, sometimes only after the notice
+watch([noticesHeight, mainHeight], () => {
     page.scrollPaddingBottom = `${document.getElementById('notices')!.offsetHeight}px`;
     // Only in the settings, which bring up warnings; after a choice in the list the page is on its way to the preview
     if (document.activeElement?.closest('aside')) uncover(document.activeElement);
@@ -68,7 +70,6 @@ function onFocus({ target }: FocusEvent) {
 }
 onUnmounted(() => page.removeProperty('scroll-padding-bottom'));
 
-const main = ref<HTMLElement>();
 /** In the narrow layout the preview is far above the list */
 async function showPreview() {
     if (wide.value) return;
@@ -80,7 +81,7 @@ async function showPreview() {
     setTimeout(release, 1000);
     await nextTick();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    main.value?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+    document.querySelector('main')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
 }
 
 const problem = ref<'tooLarge' | 'tooTight' | null>(null);
@@ -114,7 +115,7 @@ function dismissNotice() {
     <div class="flex flex-1 flex-col wide:h-[calc(100dvh-3.5rem)] wide:flex-none wide:flex-row" @focusin="onFocus">
         <Teleport defer to="#list-below" :disabled="wide"><VideoList @choose="showPreview" /></Teleport>
         <main
-            ref="main"
+            :ref="main"
             class="flex min-w-0 flex-col gap-4 bg-bg-2 p-4 sm:px-6 sm:py-5 wide:flex-1 wide:overflow-y-auto"
         >
             <p role="status" class="sr-only">{{ state }}</p>
