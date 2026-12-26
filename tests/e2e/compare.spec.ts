@@ -135,11 +135,11 @@ test('a lower quality makes a smaller file; closing keeps the settings and apply
     await expect(jpg(page)).toHaveText(measured, ENCODING);
     const size = async () => parseFloat((await jpg(page).textContent())!.replace(',', '.'));
     await moveTo(page, 90);
-    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 90 %' })).toBeVisible();
+    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 90 %' })).toBeVisible(ENCODING);
     await expect(jpg(page)).toHaveText(measured, ENCODING);
     const high = await size();
     await moveTo(page, 40);
-    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible();
+    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible(ENCODING);
     await expect(jpg(page)).toHaveText(measured, ENCODING);
     // It has been there all the time, although the picture and the sizes have changed
     await expect(quality(page)).toBeFocused();
@@ -154,7 +154,7 @@ test('a lower quality makes a smaller file; closing keeps the settings and apply
     // It starts with the settings again
     await expect(quality(page)).toHaveAttribute('aria-valuenow', '85');
     await moveTo(page, 40);
-    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible();
+    await expect(dialog(page).locator('dt').filter({ hasText: 'JPG, 40 %' })).toBeVisible(ENCODING);
     await expect(jpg(page)).toHaveText(measured, ENCODING);
     await dialog(page).getByRole('button', { name: 'Übernehmen' }).click();
     await expect(dialog(page)).toHaveCount(0);
@@ -181,22 +181,25 @@ test('can be closed at any time, and leaves nothing behind', async ({ page }) =>
     // While the whole image is being encoded, which nobody can stop
     await page.evaluate(() => {
         const encode = OffscreenCanvas.prototype.convertToBlob;
+        const released = new Promise((resolve) => window.addEventListener('release', resolve, { once: true }));
         OffscreenCanvas.prototype.convertToBlob = async function (options) {
+            const whole = this.width > 1000;
             const blob = await encode.call(this, options);
-            if (this.width > 1000) await new Promise((resolve) => setTimeout(resolve, 1500));
+            if (whole) await released;
             return blob;
         };
     });
     await compareButton(page).click();
-    await expect(divider(page)).toBeVisible();
+    await expect(divider(page)).toBeVisible(ENCODING);
     await expect(jpg(page)).toHaveText('Wird gemessen');
     await moveTo(page, 40);
-    await expect(dialog(page).getByRole('img', { name: 'JPG, 40 %' })).toBeVisible();
+    await expect(dialog(page).getByRole('img', { name: 'JPG, 40 %' })).toBeVisible(ENCODING);
     await expect(original(page)).toHaveText('Wird gemessen');
     expect(await page.evaluate(() => window.urls.size)).toBeGreaterThan(1);
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
     expect(await page.evaluate(() => window.urls.size)).toBe(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('release')));
     expect((await download(page)).length).toBeGreaterThan(1000);
     // Reading in the background has gone on
     await expect(page.getByRole('navigation').getByRole('listitem').locator('img')).toHaveCount(3);
