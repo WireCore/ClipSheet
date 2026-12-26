@@ -153,6 +153,10 @@ test.describe('in a narrow window', () => {
         await ready(page);
         await button(page, 'Mehr Optionen').click();
         await page.getByText('Feste Größe', { exact: true }).click();
+        // The options are still unfolding, which moves the field
+        await expect
+            .poll(() => page.getByRole('complementary').evaluate((one) => one.getAnimations({ subtree: true }).length))
+            .toBe(0);
         const height = page.getByRole('spinbutton', { name: 'Höhe in Pixeln' });
         await height.evaluate((one) => {
             one.focus({ preventScroll: true });
