@@ -1,4 +1,4 @@
-# Publishes the app after every successful CI run on main, see "Releasing" in CONTRIBUTING.md
+# Publishes the app after every successful CI run on main, and a release for every new version, see "Releasing" in CONTRIBUTING.md
 name: Pages
 
 on:
@@ -50,3 +50,20 @@ jobs:
                   path: dist
             - uses: actions/deploy-pages@v5
               id: deployment
+
+    release:
+        needs: pages
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ env.COMMIT }}
+                  persist-credentials: false
+            - run: sh tools/release.sh
