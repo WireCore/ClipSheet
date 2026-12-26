@@ -435,7 +435,7 @@
     "help.settings.title": "À quelles vidéos s’appliquent les réglages\u00a0?",
     "help.settings.text": "À toutes les vidéos de la liste. Si vous modifiez quelque chose après avoir choisi un modèle, vous continuez avec des réglages personnalisés. Le modèle reste le même.",
     "help.place.title": "Où vont les aperçus vidéo\u00a0?",
-    "help.place.text": "Sur PC, Chrome et Edge enregistrent dans le dossier choisi ou à côté des vidéos. L’enregistrement à côté des vidéos n’est possible que si vous avez ajouté toutes les vidéos de la liste sous forme de dossier. Firefox et Safari placent les images dans les téléchargements.",
+    "help.place.text": "Les images arrivent dans les téléchargements. S’il y en a plusieurs, le navigateur peut demander une fois s’il a le droit de les télécharger. Sur PC, Chrome et Edge peuvent aussi enregistrer dans un dossier choisi ou à côté des vidéos. L’enregistrement à côté des vidéos n’est possible que si vous avez ajouté toutes les vidéos de la liste sous forme de dossier.",
     "help.content.title": "Que contiennent les images enregistrées\u00a0?",
     "help.content.text": "Uniquement ce que vous voyez. L’auteur, l’appareil, le lieu et le chemin du dossier ne figurent pas dans le fichier. Vous pouvez désactiver le nom de la vidéo sous «\u00a0Textes\u00a0» et le retirer du nom du fichier sous «\u00a0Enregistrer\u00a0».",
     "licenses.intro": "ClipSheet est un logiciel libre. Le code est public, les composants conservent leur propre licence.",

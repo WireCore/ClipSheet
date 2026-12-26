@@ -435,7 +435,7 @@
     "help.settings.title": "¿A qué vídeos se aplican los ajustes?",
     "help.settings.text": "A todos los vídeos de la lista. Si cambias algo después de elegir una plantilla, sigues con ajustes propios. La plantilla no cambia.",
     "help.place.title": "¿Dónde se guardan las vistas previas de vídeo?",
-    "help.place.text": "En el PC, Chrome y Edge guardan en la carpeta elegida o junto a los vídeos. Junto a los vídeos solo es posible si has añadido todos los vídeos de la lista como carpeta. Firefox y Safari dejan las imágenes en las descargas.",
+    "help.place.text": "Las imágenes van a las descargas. Si son varias, es posible que el navegador pregunte una vez si puede descargarlas. En el PC, Chrome y Edge también pueden guardar en una carpeta elegida o junto a los vídeos. Junto a los vídeos solo es posible si has añadido todos los vídeos de la lista como carpeta.",
     "help.content.title": "¿Qué contienen las imágenes guardadas?",
     "help.content.text": "Solo lo que ves. El autor, el dispositivo, la ubicación y la ruta de la carpeta no están en el archivo. Puedes desactivar el nombre del vídeo en «Textos» y quitarlo del nombre del archivo en «Guardar».",
     "licenses.intro": "ClipSheet es software libre. El código es público y los componentes conservan su propia licencia.",

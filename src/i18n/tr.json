@@ -418,7 +418,7 @@
     "help.settings.title": "Ayarlar hangi videolar için geçerli?",
     "help.settings.text": "Listedeki tüm videolar için. Şablon seçtikten sonra bir şeyi değiştirirseniz özel ayarlarla devam edersiniz. Şablon aynı kalır.",
     "help.place.title": "Video önizlemeleri nereye kaydedilir?",
-    "help.place.text": "Bilgisayarda Chrome ve Edge, seçilen klasöre veya videoların yanına kaydeder. Videoların yanına kaydetmek yalnızca listedeki tüm videoları klasör olarak eklediyseniz mümkündür. Firefox ve Safari görüntüleri indirilenlere koyar.",
+    "help.place.text": "Görüntüler indirilenlere kaydedilir. Birden fazlaysa tarayıcı, bunları indirip indiremeyeceğini bir kez sorabilir. Bilgisayarda Chrome ve Edge, seçilen bir klasöre veya videoların yanına da kaydedebilir. Videoların yanına kaydetmek yalnızca listedeki tüm videoları klasör olarak eklediyseniz mümkündür.",
     "help.content.title": "Kaydedilen görüntülerde ne yer alır?",
     "help.content.text": "Yalnızca gördükleriniz. Yazar, cihaz, konum ve klasör yolu dosyada yer almaz. Videonun adını “Yazılar” altında kapatabilir, “Kaydet” altında dosya adından çıkarabilirsiniz.",
     "licenses.intro": "ClipSheet özgür yazılımdır. Kod herkese açıktır, bileşenler kendi lisanslarını korur.",

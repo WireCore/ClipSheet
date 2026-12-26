@@ -40,6 +40,12 @@ const fakeFolder = (page: Page) =>
         window.showDirectoryPicker = async () =>
             (await navigator.storage.getDirectory()).getDirectoryHandle('Ziel', { create: true });
     });
+/** Images are downloads unless this is chosen */
+async function intoFolder(page: Page) {
+    await page.getByRole('tab', { name: 'Speichern', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Speichern in' }).click();
+    await page.getByRole('option', { name: 'Eigener Ordner' }).click();
+}
 /** The four tabs with everything that switches can add to them */
 async function tabs(page: Page, names: string[], more: string) {
     for (const name of names) {
@@ -112,6 +118,7 @@ test.describe('axe', () => {
         await page.locator('#frame-2').click();
         await list.locator('label').first().click();
         await check(page, 'frame and selection');
+        await intoFolder(page);
         await tabs(page, ['Raster', 'Beschriftung', 'Aussehen', 'Speichern'], 'Mehr Optionen');
 
         await page.getByRole('combobox', { name: 'Dateiendung' }).click();
@@ -157,7 +164,7 @@ test.describe('axe', () => {
         await button(page, 'Abbrechen').click();
         await button(page, 'Fertig').click();
 
-        await page.getByRole('tab', { name: 'Speichern' }).click();
+        await intoFolder(page);
         await button(page, 'Vergleichen').click();
         await expect(dialog.getByRole('img', { name: 'Original' })).toBeVisible({ timeout: 30_000 });
         await check(page, 'compare');
@@ -188,6 +195,7 @@ test.describe('axe', () => {
             };
         });
         const release = () => page.evaluate(() => window.dispatchEvent(new Event('release')));
+        await intoFolder(page);
         await button(page, 'Alle 2 speichern').click();
         await expect(page.getByRole('row', { name: 'short.webm' })).toContainText('20 von 20');
         await check(page, 'running');

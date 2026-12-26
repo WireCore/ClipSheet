@@ -27,6 +27,7 @@ const { settings, change } = useSettings();
 const { current } = useVideos();
 const { state, folder, place, besideOffered, changeFolder } = useSave();
 
+const foldersOffered = !!window.showDirectoryPicker;
 const example = computed(() => current.value && imageName(current.value, settings));
 
 const more = ref(false);
@@ -34,6 +35,11 @@ const extensions = computed<{ value: Settings['extMode']; label: string }[]>(() 
     { value: 'none', label: t('save.extensionNone') },
     { value: 'video', label: t('save.extensionVideo') },
     { value: 'own', label: t('save.extensionOwn') },
+]);
+const targets = computed<{ value: Settings['target']; label: string }[]>(() => [
+    { value: 'download', label: t('batch.downloads') },
+    { value: 'beside', label: t('save.beside') },
+    { value: 'folder', label: t('save.folder') },
 ]);
 const existing = computed<{ value: Settings['existing']; label: string }[]>(() => [
     { value: 'number', label: t('save.number') },
@@ -83,21 +89,17 @@ const existing = computed<{ value: Settings['existing']; label: string }[]>(() =
         />
         <p dir="ltr" class="font-mono text-xs leading-normal wrap-anywhere text-muted">{{ example }}</p>
         <hr class="border-line" />
-        <p v-if="place === 'download'" class="text-[13px] leading-normal text-pretty text-muted">
+        <p v-if="!foldersOffered" class="text-[13px] leading-normal text-pretty text-muted">
             {{ t('batch.folderHint') }}
         </p>
         <template v-else>
             <Field :label="t('save.target')">
-                <SegmentedControl
+                <Select
+                    :items="targets"
                     :model-value="place"
-                    required
-                    @update:model-value="(target) => change({ target: target as Settings['target'] })"
-                >
-                    <SegmentedControlItem value="beside" :disabled="!besideOffered">
-                        {{ t('save.beside') }}
-                    </SegmentedControlItem>
-                    <SegmentedControlItem value="folder">{{ t('save.folder') }}</SegmentedControlItem>
-                </SegmentedControl>
+                    :item-disabled="({ value }) => value === 'beside' && !besideOffered"
+                    @update:model-value="(target) => target && change({ target })"
+                />
             </Field>
             <div
                 v-if="place === 'folder'"

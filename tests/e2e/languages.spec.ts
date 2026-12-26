@@ -110,6 +110,12 @@ async function open(page: Page, name: string, files: string[]) {
     await chooser.setFiles(files.map((file) => `tests/fixtures/${file}`));
     await expect(page.getByRole('navigation').getByRole('listitem')).toHaveCount(files.length);
 }
+/** Images are downloads unless this is chosen */
+async function intoFolder(page: Page, t: ReturnType<typeof texts>) {
+    await page.getByRole('tab', { name: t('tab.save'), exact: true }).click();
+    await page.getByRole('combobox', { name: t('save.target'), exact: true }).click();
+    await page.getByRole('option', { name: t('save.folder'), exact: true }).click();
+}
 const video = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });
 const ready = (page: Page) => expect(page.locator('[aria-busy=false] canvas')).toBeVisible({ timeout: 30_000 });
 /** The dialog cannot be automated; folders in the private storage of the page have the same interface */
@@ -173,6 +179,7 @@ for (const code of CODES)
             await page.getByRole('navigation').locator('label').first().click();
             await fits(page, 'frame and selection');
 
+            if (browserName === 'chromium') await intoFolder(page, t);
             for (const tab of ['grid', 'text', 'look', 'save']) {
                 await page.getByRole('tab', { name: t(`tab.${tab}`), exact: true }).click();
                 const panel = page.getByRole('tabpanel', { name: t(`tab.${tab}`), exact: true });
@@ -283,6 +290,7 @@ test.describe('during a run', () => {
         test.skip(browserName !== 'chromium', 'Only Chromium can save into a folder');
         const t = texts('ru');
         await open(page, t('start.chooseVideos'), ['short.webm', 'vp9.webm']);
+        await intoFolder(page, t);
         const run = async (folder: string, meanwhile: () => Promise<void>) => {
             await fakeFolder(page, folder);
             await page.locator('[data-save] ~ button').click();

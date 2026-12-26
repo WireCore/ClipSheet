@@ -31,6 +31,12 @@ const fakeFolder = (page: Page, name: string) =>
         window.showDirectoryPicker = async () =>
             (await navigator.storage.getDirectory()).getDirectoryHandle(folder, { create: true });
     }, name);
+/** Images are downloads unless this is chosen */
+async function intoFolder(page: Page) {
+    await page.getByRole('tab', { name: 'Speichern', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Speichern in' }).click();
+    await page.getByRole('option', { name: 'Eigener Ordner' }).click();
+}
 const files = (page: Page, folder: string) =>
     page.evaluate(async (name) => {
         const root = await navigator.storage.getDirectory();
@@ -182,6 +188,7 @@ test.describe('in a folder', () => {
             window.showDirectoryPicker = () => Promise.reject(new DOMException('', 'AbortError'));
         });
         await open(page, 'short.webm', 'vp9.webm');
+        await intoFolder(page);
         await saveAll(page).click();
         await expect(heading(page, 'Vorschau')).toBeVisible();
         await expect(page.getByRole('alert')).toHaveCount(0);
@@ -191,6 +198,7 @@ test.describe('in a folder', () => {
     test('a full disk pauses the run until there is another folder', async ({ page }) => {
         await fakeFolder(page, 'Voll');
         await open(page, ...VIDEOS);
+        await intoFolder(page);
         await page.evaluate(() => {
             const write = FileSystemWritableFileStream.prototype.write;
             let writes = 0;
@@ -217,6 +225,7 @@ test.describe('in a folder', () => {
     test('cancelling while a file is written leaves no half one', async ({ page }) => {
         await fakeFolder(page, 'Ziel');
         await open(page, 'short.webm', 'vp9.webm');
+        await intoFolder(page);
         await page.evaluate(() => {
             const write = FileSystemWritableFileStream.prototype.write;
             let writes = 0;

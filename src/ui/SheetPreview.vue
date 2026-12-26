@@ -189,7 +189,7 @@ const place = ({ x, y, w, h }: Rect) => {
 </script>
 
 <template>
-    <div :ref="room" class="flex flex-col gap-4">
+    <div :ref="room" class="flex flex-col gap-4 wide:my-auto">
         <Teleport defer to="#notices" :disabled="!noticesBelow">
             <MissingPart v-if="fontMissing && dismissed !== families" ref="notice" @retry="write" @dismiss="dismiss" />
             <Alert v-if="problem" status="warn" :title="t(`preview.${problem}.title`)">
@@ -231,6 +231,7 @@ const place = ({ x, y, w, h }: Rect) => {
                 "
             />
         </div>
-        <div :class="{ invisible: problem === 'tooTight' }"><slot /></div>
+        <!-- As high as the bar for a frame, which must not move the centered preview -->
+        <div class="wide:min-h-[65px]" :class="{ invisible: problem === 'tooTight' }"><slot /></div>
     </div>
 </template>

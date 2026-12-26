@@ -92,6 +92,8 @@ const fakeFolders = (page: Page) =>
     page.evaluate(() => {
         window.showDirectoryPicker = async () => navigator.storage.getDirectory();
     });
+/** Images are downloads unless this is chosen */
+const saveIn = (page: Page, place: string) => choose(page, page.getByRole('combobox', { name: 'Speichern in' }), place);
 /** All files in the private folder with their sizes */
 const files = (page: Page) =>
     page.evaluate(async () => {
@@ -370,8 +372,14 @@ test.describe('in a folder', () => {
         });
         await open(page, 'vp9.webm');
         await ready(page);
+        // Without a choice nothing is asked
+        expect((await download(page)).name).toBe('vp9_4x5.jpg');
+        await page.getByRole('button', { name: 'Meldung schließen' }).click();
+        await saveIn(page, 'Eigener Ordner');
         await expect(page.getByText('Wird beim Speichern gewählt')).toBeVisible();
-        await expect(page.getByRole('radio', { name: 'Neben den Videos' })).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Speichern in' }).click();
+        await expect(page.getByRole('option', { name: 'Neben den Videos' })).toBeDisabled();
+        await page.keyboard.press('Escape');
         await expect(page.getByText('„Neben den Videos“ geht')).toBeVisible();
         // Closing the dialog is no error
         await saveButton(page).click();
@@ -422,7 +430,7 @@ test.describe('in a folder', () => {
 
     test('saves beside the video, or with the same subfolders elsewhere', async ({ page }) => {
         await openFolder(page);
-        await segment(page, 'Speichern in', 'Neben den Videos').click();
+        await saveIn(page, 'Neben den Videos');
         await saveButton(page).click();
         await expect(alert(page, 'Gespeichert als a_4x5.jpg')).toBeVisible();
         const video = readFileSync('tests/fixtures/vp9.webm').length;
@@ -432,7 +440,7 @@ test.describe('in a folder', () => {
         });
 
         await fakeFolders(page);
-        await segment(page, 'Speichern in', 'Eigener Ordner').click();
+        await saveIn(page, 'Eigener Ordner');
         await saveButton(page).click();
         await expect.poll(async () => Object.keys(await files(page))).toContain('Tag 1/a_4x5.jpg');
         await more(page);
@@ -445,19 +453,19 @@ test.describe('in a folder', () => {
         expect(all).toEqual(expect.arrayContaining(['a_4x5.jpg', 'a_4x5_01.jpg', 'a_4x5_20.jpg']));
 
         // A video from elsewhere has no folder
-        await segment(page, 'Speichern in', 'Neben den Videos').click();
+        await saveIn(page, 'Neben den Videos');
         await page.getByRole('button', { name: 'Videos hinzufügen' }).click();
         const item = page.getByRole('menuitem', { name: 'Videos auswählen' });
         const [chooser] = await Promise.all([page.waitForEvent('filechooser'), item.click()]);
         await chooser.setFiles('tests/fixtures/short.webm');
-        await expect(page.getByRole('radio', { name: 'Neben den Videos' })).toBeDisabled();
-        await expect(page.getByRole('radio', { name: 'Eigener Ordner' })).toBeChecked();
+        await expect(page.getByRole('combobox', { name: 'Speichern in' })).toHaveText('Eigener Ordner');
     });
 
     test('says why it cannot write and leaves no half file', async ({ page }) => {
         await fakeFolders(page);
         await open(page, 'vp9.webm');
         await ready(page);
+        await saveIn(page, 'Eigener Ordner');
         await page.evaluate(() => {
             FileSystemHandle.prototype.requestPermission = async () => 'denied';
         });

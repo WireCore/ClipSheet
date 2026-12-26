@@ -452,7 +452,7 @@
     "help.settings.title": "Których filmów dotyczą ustawienia?",
     "help.settings.text": "Wszystkich filmów na liście. Jeśli po wybraniu szablonu coś zmienisz, pracujesz dalej z własnymi ustawieniami. Szablon pozostaje bez zmian.",
     "help.place.title": "Gdzie trafiają podglądy filmów?",
-    "help.place.text": "Na komputerze Chrome i Edge zapisują w wybranym folderze lub obok filmów. Zapis obok filmów jest możliwy tylko wtedy, gdy wszystkie filmy z listy dodano jako folder. Firefox i Safari umieszczają obrazy w pobranych plikach.",
+    "help.place.text": "Obrazy trafiają do pobranych plików. Jeśli jest ich kilka, przeglądarka może raz zapytać, czy wolno jej je pobrać. Na komputerze Chrome i Edge mogą też zapisywać w wybranym folderze lub obok filmów. Zapis obok filmów jest możliwy tylko wtedy, gdy wszystkie filmy z listy dodano jako folder.",
     "help.content.title": "Co zawierają zapisane obrazy?",
     "help.content.text": "Tylko to, co widzisz. Autora, urządzenia, lokalizacji i ścieżki folderu nie ma w pliku. Nazwę filmu możesz wyłączyć na karcie „Opisy” i usunąć z nazwy pliku na karcie „Zapis”.",
     "licenses.intro": "ClipSheet to wolne oprogramowanie. Kod jest publiczny, a składniki zachowują własne licencje.",

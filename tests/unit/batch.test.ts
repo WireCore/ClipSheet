@@ -91,6 +91,7 @@ beforeEach(async () => {
     saving = (await import('../../src/store/save')).useSave();
     batch = (await import('../../src/store/batch')).useBatch();
     store = (await import('../../src/store/settings')).useSettings();
+    store.settings.target = 'folder';
 });
 afterEach(() => {
     vi.useRealTimers();

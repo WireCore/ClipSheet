@@ -69,7 +69,7 @@ export interface Settings {
     extMode: 'none' | 'video' | 'own';
     extOwn: string;
     existing: 'number' | 'overwrite';
-    target: 'beside' | 'folder';
+    target: 'download' | 'beside' | 'folder';
     keepTree: boolean;
     singles: boolean;
 }
@@ -134,7 +134,7 @@ export const DEFAULTS: Settings = {
     extMode: 'none',
     extOwn: 'preview',
     existing: 'number',
-    target: 'folder',
+    target: 'download',
     keepTree: true,
     singles: false,
 };
@@ -191,7 +191,7 @@ const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
     format: ['jpg', 'png'],
     extMode: ['none', 'video', 'own'],
     existing: ['number', 'overwrite'],
-    target: ['beside', 'folder'],
+    target: ['download', 'beside', 'folder'],
 };
 const COLORS = ['headerColor', 'background', 'borderColor', 'frameBorderColor'];
 const TEXT_LENGTH = 500;

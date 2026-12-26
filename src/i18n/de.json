@@ -418,7 +418,7 @@
     "help.settings.title": "Für welche Videos gelten die Einstellungen?",
     "help.settings.text": "Für alle Videos in der Liste. Änderst du nach der Wahl einer Vorlage etwas, arbeitest du mit eigenen Einstellungen weiter. Die Vorlage bleibt gleich.",
     "help.place.title": "Wo landen die Videovorschauen?",
-    "help.place.text": "Chrome und Edge speichern am PC in den gewählten Ordner oder neben die Videos. Neben die Videos geht es nur, wenn du alle Videos in der Liste als Ordner hinzugefügt hast. Firefox und Safari legen die Bilder bei den Downloads ab.",
+    "help.place.text": "Die Bilder landen bei den Downloads. Sind es mehrere, fragt der Browser vielleicht einmal, ob er sie herunterladen darf. Chrome und Edge können am PC auch in einen gewählten Ordner oder neben die Videos speichern. Neben die Videos geht es nur, wenn du alle Videos in der Liste als Ordner hinzugefügt hast.",
     "help.content.title": "Was steht in den gespeicherten Bildern?",
     "help.content.text": "Nur das, was du siehst. Autor, Gerät, Standort und Ordnerpfad stehen nicht in der Datei. Den Namen des Videos kannst du unter „Beschriftung“ ausschalten und unter „Speichern“ aus dem Dateinamen nehmen.",
     "licenses.intro": "ClipSheet ist freie Software. Der Code ist öffentlich, die Bestandteile behalten ihre eigene Lizenz.",

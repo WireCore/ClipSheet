@@ -38,6 +38,12 @@ const fakeFolder = (page: Page) =>
         window.showDirectoryPicker = async () =>
             (await navigator.storage.getDirectory()).getDirectoryHandle('Ziel', { create: true });
     });
+/** Images are downloads unless this is chosen */
+async function intoFolder(page: Page) {
+    await page.getByRole('tab', { name: 'Speichern', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Speichern in' }).click();
+    await page.getByRole('option', { name: 'Eigener Ordner' }).click();
+}
 /** Every image waits for the event `release` before it is encoded */
 const hold = (page: Page) =>
     page.evaluate(() => {
@@ -50,6 +56,25 @@ const hold = (page: Page) =>
         };
     });
 const release = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('release')));
+
+test('the preview is in the middle and stays there when a frame is chosen', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1300 });
+    await open(page, 'vp9.webm');
+    await ready(page);
+    const sheet = page.getByRole('toolbar', { name: 'Bilder, mit den Pfeiltasten wechseln' });
+    const main = (await page.getByRole('main').boundingBox())!;
+    const box = (await sheet.boundingBox())!;
+    const off = (one: 'x' | 'y', size: 'width' | 'height') =>
+        Math.abs(box[one] + box[size] / 2 - main[one] - main[size] / 2);
+    expect(off('x', 'width')).toBeLessThanOrEqual(1);
+    expect(off('y', 'height')).toBeLessThanOrEqual(30);
+    await page.locator('#frame-2').click();
+    await expect(button(page, 'Auswahl schließen')).toBeVisible();
+    expect(await sheet.boundingBox()).toEqual(box);
+    // One that does not fit begins below the heading and can be scrolled
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await expect.poll(async () => (await top(sheet)) > (await top(heading(page, 'Vorschau')))).toBe(true);
+});
 
 test.describe('in a narrow window', () => {
     test.use({ viewport: NARROW });
@@ -235,6 +260,7 @@ test('a page says that saving failed', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can save into a folder');
     await fakeFolder(page);
     await open(page, 'short.webm', 'vp9.webm');
+    await intoFolder(page);
     await hold(page);
     await page.evaluate(() => {
         FileSystemWritableFileStream.prototype.write = () => Promise.reject(new DOMException('', 'QuotaExceededError'));
@@ -256,6 +282,7 @@ test('every refusal of access is shown and announced', async ({ page, browserNam
     await fakeFolder(page);
     await page.evaluate(() => (FileSystemHandle.prototype.requestPermission = async () => 'denied'));
     await open(page, 'short.webm', 'vp9.webm');
+    await intoFolder(page);
     await button(page, 'Alle 2 speichern').click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Klicke auf „Weiter“');

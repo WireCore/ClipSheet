@@ -8,7 +8,7 @@ const file = (text: string) => new Blob([text]);
 let folder: Folder;
 beforeEach(() => (folder = new Folder()));
 const output = (patch: Partial<Settings> = {}) =>
-    new Output(folder as unknown as FileSystemDirectoryHandle, { ...DEFAULTS, ...patch });
+    new Output(folder as unknown as FileSystemDirectoryHandle, { ...DEFAULTS, target: 'folder', ...patch });
 
 test('files of the same run are never overwritten', async () => {
     const out = output({ existing: 'overwrite' });

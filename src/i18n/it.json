@@ -435,7 +435,7 @@
     "help.settings.title": "Per quali video valgono le impostazioni?",
     "help.settings.text": "Per tutti i video nell’elenco. Se modifichi qualcosa dopo aver scelto un modello, continui con impostazioni personalizzate. Il modello resta uguale.",
     "help.place.title": "Dove finiscono le anteprime video?",
-    "help.place.text": "Sul PC, Chrome ed Edge salvano nella cartella scelta o accanto ai video. Accanto ai video è possibile solo se hai aggiunto tutti i video dell’elenco come cartella. Firefox e Safari mettono le immagini nei download.",
+    "help.place.text": "Le immagini finiscono nei download. Se sono più di una, il browser potrebbe chiedere una volta se può scaricarle. Sul PC, Chrome ed Edge possono salvare anche in una cartella scelta o accanto ai video. Accanto ai video è possibile solo se hai aggiunto tutti i video dell’elenco come cartella.",
     "help.content.title": "Che cosa contengono le immagini salvate?",
     "help.content.text": "Solo quello che vedi. Autore, dispositivo, posizione e percorso della cartella non sono nel file. Puoi disattivare il nome del video in «Testi» e toglierlo dal nome del file in «Salva».",
     "licenses.intro": "ClipSheet è software libero. Il codice è pubblico, i componenti mantengono la propria licenza.",

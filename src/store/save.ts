@@ -28,8 +28,8 @@ const state = ref<SaveState | null>(null);
 const folder = shallowRef<FileSystemDirectoryHandle | null>(null);
 /** The videos were all opened as part of a folder */
 const besideOffered = computed(() => list.value.every((video) => video.folder));
-const place = computed(() => {
-    if (!window.showDirectoryPicker) return 'download';
+const place = computed<Settings['target']>(() => {
+    if (!window.showDirectoryPicker || settings.target === 'download') return 'download';
     return settings.target === 'beside' && besideOffered.value ? 'beside' : 'folder';
 });
 
@@ -209,9 +209,10 @@ async function save(): Promise<void> {
     let output: Output | null = null;
     let errorKey: (error: unknown) => string = writeError;
     try {
-        let target = beside ? video.folder : folder.value;
-        if (place.value === 'folder') target ??= await chooseFolder();
-        if (!target && place.value !== 'download') return;
+        const where = place.value;
+        let target = beside ? video.folder : null;
+        if (where === 'folder') target = folder.value ?? (await chooseFolder());
+        if (!target && where !== 'download') return;
         if (target && (await target.requestPermission({ mode: 'readwrite' })) !== 'granted')
             throw new DOMException('', 'NotAllowedError');
 

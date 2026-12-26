@@ -435,7 +435,7 @@
     "help.settings.title": "Para quais vídeos valem as configurações?",
     "help.settings.text": "Para todos os vídeos da lista. Se você mudar algo depois de escolher um modelo, continuará com configurações próprias. O modelo não muda.",
     "help.place.title": "Onde ficam as prévias de vídeo?",
-    "help.place.text": "No PC, o Chrome e o Edge salvam na pasta escolhida ou ao lado dos vídeos. Ao lado dos vídeos só é possível se você tiver adicionado todos os vídeos da lista como pasta. O Firefox e o Safari colocam as imagens nos downloads.",
+    "help.place.text": "As imagens vão para os downloads. Se forem várias, o navegador pode perguntar uma vez se pode baixá-las. No PC, o Chrome e o Edge também podem salvar em uma pasta escolhida ou ao lado dos vídeos. Ao lado dos vídeos só é possível se você tiver adicionado todos os vídeos da lista como pasta.",
     "help.content.title": "O que há nas imagens salvas?",
     "help.content.text": "Só o que você vê. Autor, dispositivo, localização e caminho da pasta não estão no arquivo. Você pode desativar o nome do vídeo em “Textos” e tirá-lo do nome do arquivo em “Salvar”.",
     "licenses.intro": "O ClipSheet é software livre. O código é público, e os componentes mantêm a própria licença.",

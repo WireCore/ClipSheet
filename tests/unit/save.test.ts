@@ -248,6 +248,23 @@ test('can be cancelled while a picture is being read', async () => {
     expect(exportSheet).not.toHaveBeenCalled();
 });
 
+test('downloads unless a folder is asked for, also when one was chosen before', async () => {
+    const folder = new Folder();
+    const picker = vi.fn(async () => folder);
+    vi.stubGlobal('window', { showDirectoryPicker: picker });
+    await open();
+    await saved();
+    expect(saving.state.value).toMatchObject({ kind: 'saved', download: true });
+    expect(picker).not.toHaveBeenCalled();
+    change({ target: 'folder' });
+    await saved();
+    expect(saving.state.value).toMatchObject({ kind: 'saved', download: false });
+    change({ target: 'download' });
+    await saved();
+    expect(saving.state.value).toMatchObject({ kind: 'saved', download: true });
+    expect(Object.keys(folder.files())).toHaveLength(1);
+});
+
 test.each(['readonly', 'locked'])('says that it may not write: %s', async (reason) => {
     const folder = new Folder();
     folder.put('a_4x5.jpg', 'old');
@@ -255,7 +272,7 @@ test.each(['readonly', 'locked'])('says that it may not write: %s', async (reaso
     else folder.readonly = true;
     vi.stubGlobal('window', { showDirectoryPicker: async () => folder });
     await open();
-    change({ existing: 'overwrite' });
+    change({ existing: 'overwrite', target: 'folder' });
     await saved();
     // Its text names both reasons
     expect(saving.state.value).toMatchObject({ kind: 'failed', error: 'save.error.denied', written: 0 });

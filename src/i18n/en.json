@@ -418,7 +418,7 @@
     "help.settings.title": "Which videos do the settings apply to?",
     "help.settings.text": "To all videos in the list. If you change something after choosing a template, you continue with custom settings. The template stays the same.",
     "help.place.title": "Where do the video previews go?",
-    "help.place.text": "On a PC, Chrome and Edge save to the folder you choose or next to the videos. Next to the videos only works if you added all videos in the list as a folder. Firefox and Safari put the images in your downloads.",
+    "help.place.text": "The images go to your downloads. If there are several, the browser may ask once whether it may download them. On a PC, Chrome and Edge can also save to a folder you choose or next to the videos. Next to the videos only works if you added all videos in the list as a folder.",
     "help.content.title": "What is in the saved images?",
     "help.content.text": "Only what you see. Author, device, location and folder path are not in the file. You can switch off the name of the video under “Labels” and take it out of the file name under “Save”.",
     "licenses.intro": "ClipSheet is free software. The code is public, and the components keep their own licenses.",
