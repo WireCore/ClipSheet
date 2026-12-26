@@ -34,7 +34,7 @@ For maintainers. Before merging a pull request, check the author and committer a
 For maintainers. The order matters: whoever makes the repository public already distributes the FFmpeg core in it, and the LGPL requires that its source code is available from then on.
 
 1. Fill in what is missing: the contact in `src/core/contact.ts`, the web address in `README.md` as `**Web address:** <https://...>`, and the version in `package.json`.
-2. Let the link to the FFmpeg build recipe point to the tag of this release, in `src/ui/pages/LicensesPage.vue` and in `THIRD_PARTY_NOTICES.md`: `tree/v1.0.0/tools/ffmpeg`. The recipe has to fit the core that is published.
+2. Let the link to the FFmpeg build recipe point to the tag of this release, in `src/ui/pages/LicensesPage.vue` and in `THIRD_PARTY_NOTICES.md`: `tree/1.0.0/tools/ffmpeg`. The recipe has to fit the core that is published.
 3. Commit, then check the complete history before anything is pushed:
 
     ```sh
