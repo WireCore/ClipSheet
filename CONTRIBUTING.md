@@ -43,10 +43,10 @@ For maintainers. The order matters: whoever makes the repository public already 
     docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 git /repo --log-opts=--all --redact -v
     ```
 
-4. Push to `main` and wait until CI has passed.
+4. Push to `main` and wait until CI has passed. From then on the workflow "Pages" publishes every push to `main` that passes CI.
 5. Create the release on GitHub, with a new tag on this commit. Attach the source code of FFmpeg `n9.1`, `ffmpeg-9.1.tar.xz`, after comparing its checksum with [tools/ffmpeg](tools/ffmpeg/README.md). This works while the repository is private. If you make the tag with Git instead, repeat the release check before pushing it.
 6. Only for the first release: make the repository public. Then, in its settings, choose "GitHub Actions" as the source of Pages, enter the domain if it has its own, and switch on private vulnerability reporting and secret scanning. Protect `main` against force pushes and deletion, but do not require pull requests, so that step 4 still works.
-7. Start the workflow "Pages" on `main` by hand. It runs the release check again, builds the app and publishes `dist` as it is.
+7. Wait for the workflow "Pages", or start it on `main` by hand. It runs the release check again, builds the app and publishes `dist` as it is. For the first release it only succeeds after step 6.
 8. Test the published app: `BASE_URL=https://... npm run e2e -- smoke privacy`, and open an AVI file by hand.
 
 Later releases: the repository is public, so a push or a merge already distributes. If the FFmpeg core has changed, attach the source code of its version to the latest release before that. Attach it to the new release, too, as in step 5. In step 2 the link still names the previous tag, which the release check does not notice.
