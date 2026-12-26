@@ -1541,7 +1541,7 @@ LGPL-2.1-or-later. Our own build, which only decodes, with the interface `tools/
 
 Source code: <https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>
 
-Build instructions: <https://github.com/WireCore/ClipSheet/tree/1.0.0/tools/ffmpeg>
+Build instructions: <https://github.com/WireCore/ClipSheet/tree/1.1.0/tools/ffmpeg>
 
 ```text
                   GNU LESSER GENERAL PUBLIC LICENSE
