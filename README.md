@@ -24,10 +24,10 @@ Turns a video into one overview image: a grid of frames with their times, below 
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Microsoft Edge | Version 159 on Windows 10: opened and saved H.264, H.265, WebM, AVI and WMV, a folder with 20 videos, and MP4 and MKV files over 10 GB |
 | Firefox        | Version 162 on Windows 10: the same with single files; choosing a folder is not tested                                                 |
-| Chrome         | Not tested yet                                                                                                                         |
+| Chrome         | Version 159 on Windows 10, by hand: opened MP4 and saved into a folder                                                                 |
 | Safari         | Not tested yet                                                                                                                         |
 
-These tests were driven by scripts and saved the images as downloads. Dialogs, drag and drop, and saving into a real folder still have to be tested by hand. Neither browser could decode H.265 itself, so it ran through the add-on described below; a browser with its own decoder is not tested. [tests/manual/acceptance.md](tests/manual/acceptance.md) has the details.
+The tests in Edge and Firefox were driven by scripts and saved the images as downloads. Drag and drop, opening a folder, and saving many videos into a real folder still have to be tested by hand. Neither browser could decode H.265 itself, so it ran through the add-on described below; a browser with its own decoder is not tested. [tests/manual/acceptance.md](tests/manual/acceptance.md) has the details.
 
 The app needs at least Chrome or Edge 111, Firefox 128 or Safari 17.4. This follows from the documentation of the features it uses; the oldest versions were not tested. Up to version 129, Firefox gives pages no access to its video decoders, so every video runs through the add-on. A browser that is too old to start the app shows a hint instead.
 

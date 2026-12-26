@@ -106,13 +106,17 @@ Edge, tab really hidden behind another one, single frames switched on. The targe
 | 19 videos, 399 files, as downloads | 68 s    | stopped after 90 s with 91 files | not measured         |
 
 Downloads get slower because the app pauses shortly after each one, and browsers stretch such pauses to about a second
-in hidden tabs. Chrome and Edge normally save into a folder, so this concerns browsers without that access. It was
-measured in Edge only.
+in hidden tabs. Since 2026-12-26 images are downloads by default in every browser, so this concerns all of them; saving
+into a folder avoids it. It was measured in Edge only.
 
 ### 21 downloads
 
 Saving one video with its single frames gave all 21 files in Edge and in Firefox. A driven browser may not ask for
 permission as a normal one does, so this is on the list below, too.
+
+## By hand on 2026-12-26
+
+Chrome 159 on Windows 10, on the published site: opened MP4 and saved into a folder.
 
 ## Open: by hand
 
@@ -127,7 +131,7 @@ Windows, in Chrome and Edge unless stated otherwise:
 - [ ] Locked file: overwrite an image that another program holds open; only this video fails.
 - [ ] Full disk: save to a nearly full USB stick; the run pauses, and goes on after some space was freed.
 - [ ] Greek names: save `λόγος.mp4` and `λόγοσ.mp4` from one NTFS folder; there are two images afterwards.
-- [ ] 21 downloads in Firefox: save one video with "Save single frames"; all 21 files are there.
+- [ ] 21 downloads in Chrome, Edge and Firefox: save one video with "Save single frames"; all 21 files are there.
 - [ ] Firefox: "Open folder", choose a folder with subfolders; all videos are listed.
 - [ ] Firefox: open and save a video after cutting the network, one that was not opened before.
 - [ ] H.265 in a browser with its own decoder: open and save a video; no notice about an add-on appears.
